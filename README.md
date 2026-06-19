@@ -45,6 +45,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 Or run the canonical green gate: `./check.sh` (assembleDebug + unit tests).
 
+Real incoming-call behavior is verified on a physical GrapheneOS Pixel using
+**[docs/VERIFICATION_MATRIX.md](docs/VERIFICATION_MATRIX.md)** — a turnkey
+on-device checklist (profile/foreground matrix, every decision rule, offline and
+permission-denied cases).
+
 ## Roadmap
 1. **Phase 1 — Core blocker** (current): role onboarding, persistent
    blocklist/allowlist, manual block-by-number, block UI, block log.
