@@ -12,11 +12,15 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.redwooddigital.callshield.data.CallShieldDatabase
+import com.redwooddigital.callshield.data.ScreenedCallLogEntry
+import com.redwooddigital.callshield.data.ScreenedCallLogRepository
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.data.StoredNumberRepository
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
+import java.text.DateFormat
+import java.util.Date
 import java.util.concurrent.Executors
 
 /**
@@ -42,8 +46,12 @@ class MainActivity : Activity() {
     private lateinit var blockedNumberStatusView: TextView
     private lateinit var blockedNumberRows: LinearLayout
     private lateinit var storedNumberRepository: StoredNumberRepository
+    private lateinit var screenedCallLogRepository: ScreenedCallLogRepository
+    private lateinit var screenedCallLogStatusView: TextView
+    private lateinit var screenedCallLogRows: LinearLayout
 
     private val databaseExecutor = Executors.newSingleThreadExecutor()
+    private val dateTimeFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     private var roleRequestDenied = false
     private var editingBlockedNumber: StoredNumberEntry? = null
 
@@ -52,9 +60,13 @@ class MainActivity : Activity() {
         storedNumberRepository = StoredNumberRepository(
             CallShieldDatabase.getInstance(this).storedNumberDao()
         )
+        screenedCallLogRepository = ScreenedCallLogRepository(
+            CallShieldDatabase.getInstance(this).screenedCallLogDao()
+        )
         setContentView(createContentView())
         refreshRoleState()
         refreshBlockedNumbers()
+        refreshScreenedCallLog()
     }
 
     override fun onResume() {
@@ -62,6 +74,7 @@ class MainActivity : Activity() {
         if (::titleView.isInitialized) {
             refreshRoleState()
             refreshBlockedNumbers()
+            refreshScreenedCallLog()
         }
     }
 
@@ -135,6 +148,22 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, 16, 0, 0)
             }
+            val screenedLogTitle = TextView(this@MainActivity).apply {
+                text = "Recent screened calls"
+                textSize = 22f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setPadding(0, 56, 0, 12)
+            }
+            screenedCallLogStatusView = TextView(this@MainActivity).apply {
+                textSize = 15f
+                setTextColor(getColor(R.color.callshield_text_secondary))
+                setPadding(0, 0, 0, 16)
+            }
+            screenedCallLogRows = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 8, 0, 0)
+            }
 
             addView(titleView)
             addView(bodyView)
@@ -146,6 +175,9 @@ class MainActivity : Activity() {
             addView(blockedNumberActionButton)
             addView(blockedNumberCancelButton)
             addView(blockedNumberRows)
+            addView(screenedLogTitle)
+            addView(screenedCallLogStatusView)
+            addView(screenedCallLogRows)
         }
         return ScrollView(this).apply {
             setBackgroundColor(getColor(R.color.callshield_surface))
@@ -238,6 +270,38 @@ class MainActivity : Activity() {
             blockedNumberRows.addView(createBlockedNumberRow(entry))
         }
     }
+
+    private fun refreshScreenedCallLog() {
+        databaseExecutor.execute {
+            val entries = screenedCallLogRepository.recentEntries(limit = 20)
+            runOnUiThread { renderScreenedCallLog(entries) }
+        }
+    }
+
+    private fun renderScreenedCallLog(entries: List<ScreenedCallLogEntry>) {
+        screenedCallLogRows.removeAllViews()
+        if (entries.isEmpty()) {
+            screenedCallLogStatusView.text = "No screened calls recorded yet."
+            return
+        }
+
+        screenedCallLogStatusView.text = "Showing the latest ${entries.size} screened call${if (entries.size == 1) "" else "s"}."
+        entries.forEach { entry ->
+            screenedCallLogRows.addView(createScreenedCallLogRow(entry))
+        }
+    }
+
+    private fun createScreenedCallLogRow(entry: ScreenedCallLogEntry): View =
+        TextView(this).apply {
+            val number = entry.rawNumber ?: "Unknown number"
+            val decision = entry.decision.replace('_', ' ')
+            val rule = entry.rule.replace('_', ' ')
+            val timestamp = dateTimeFormat.format(Date(entry.screenedAtEpochMillis))
+            text = "$timestamp\n$number - $decision ($rule)"
+            textSize = 15f
+            setTextColor(getColor(R.color.callshield_text_primary))
+            setPadding(0, 8, 0, 8)
+        }
 
     private fun createBlockedNumberRow(entry: StoredNumberEntry): View =
         LinearLayout(this).apply {

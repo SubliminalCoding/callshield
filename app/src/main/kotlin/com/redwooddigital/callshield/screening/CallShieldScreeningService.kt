@@ -25,27 +25,38 @@ class CallShieldScreeningService : CallScreeningService() {
 
         val number = callDetails.handle?.schemeSpecificPart
         val settings = CallHandlingSettingsRepository(this).currentSettings()
-        respondToCall(callDetails, buildResponseForScreenedNumber(number, settings))
+        val flags = flagsForScreenedNumber(number, settings)
+        ScreenedCallLogger.recordAsync(this, number, flags)
+
+        respondToCall(callDetails, buildResponse(flags))
     }
 
     companion object {
+        fun flagsForScreenedNumber(
+            number: String?,
+            settings: CallHandlingSettings,
+        ): ScreeningResponseFlags {
+            val block = number != null && BlockDecider.shouldBlock(number)
+            return ScreeningResponsePolicy.flagsFor(
+                block = block,
+                settings = settings,
+            )
+        }
+
         fun buildResponseForScreenedNumber(
             number: String?,
             settings: CallHandlingSettings,
         ): CallResponse {
-            val block = number != null && BlockDecider.shouldBlock(number)
-            val flags = ScreeningResponsePolicy.flagsFor(
-                block = block,
-                settings = settings,
-            )
+            return buildResponse(flagsForScreenedNumber(number, settings))
+        }
 
-            return CallResponse.Builder()
+        private fun buildResponse(flags: ScreeningResponseFlags): CallResponse =
+            CallResponse.Builder()
                 .setDisallowCall(flags.disallowCall)
                 .setRejectCall(flags.rejectCall)
                 .setSilenceCall(flags.silenceCall)
                 .setSkipCallLog(flags.skipCallLog)
                 .setSkipNotification(flags.skipNotification)
                 .build()
-        }
     }
 }
