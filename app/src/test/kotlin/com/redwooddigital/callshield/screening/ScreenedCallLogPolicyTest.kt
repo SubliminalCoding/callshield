@@ -34,6 +34,20 @@ class ScreenedCallLogPolicyTest {
     }
 
     @Test
+    fun rejectedSpamCallsRecordSpecificRule() {
+        val pending = ScreenedCallLogPolicy.pendingLog(
+            rawNumber = "+15551234567",
+            flags = ScreeningResponsePolicy.flagsFor(true, CallHandlingSettings()),
+            rule = BlockRule.FAILED_VERIFICATION,
+            nowEpochMillis = 123L,
+        )
+
+        requireNotNull(pending)
+        assertEquals(ScreenedCallLogPolicy.DECISION_REJECTED, pending.decision)
+        assertEquals(BlockRule.FAILED_VERIFICATION.logKey, pending.rule)
+    }
+
+    @Test
     fun silencedBlockedCallsAreRecordedAsSilenced() {
         val pending = ScreenedCallLogPolicy.pendingLog(
             rawNumber = "+15551234567",

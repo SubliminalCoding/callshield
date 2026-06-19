@@ -289,4 +289,63 @@ class BlockDeciderTest {
 
         assertTrue(BlockDecider.shouldBlock("+442071234567"))
     }
+
+    @Test
+    fun decisionIdentifiesNumberListRuleAndScore() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(blockedNumbers = setOf("+15551234567"))
+        )
+
+        val decision = BlockDecider.decide("+15551234567")
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.NUMBER_LIST, decision.rule)
+        assertEquals(100, decision.score)
+    }
+
+    @Test
+    fun decisionIdentifiesPrefixRuleAndScore() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                blockedPrefixes = setOf("+44"),
+            )
+        )
+
+        val decision = BlockDecider.decide("+441612345678")
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.PREFIX, decision.rule)
+        assertEquals(80, decision.score)
+    }
+
+    @Test
+    fun decisionIdentifiesFailedVerificationRuleAndScore() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            callerVerificationStatus = CallerVerificationStatus.FAILED,
+            autoBlockFailedVerification = true,
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.FAILED_VERIFICATION, decision.rule)
+        assertEquals(60, decision.score)
+    }
+
+    @Test
+    fun decisionIdentifiesContactsOnlyRuleAndScore() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactsOnlyMode = true,
+                contactNumbers = emptySet(),
+            )
+        )
+
+        val decision = BlockDecider.decide("+15559999999")
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.CONTACTS_ONLY, decision.rule)
+        assertEquals(50, decision.score)
+    }
 }

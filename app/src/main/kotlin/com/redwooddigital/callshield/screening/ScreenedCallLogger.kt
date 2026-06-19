@@ -19,10 +19,12 @@ object ScreenedCallLogger {
         context: Context,
         rawNumber: String?,
         flags: ScreeningResponseFlags,
+        rule: BlockRule = BlockRule.NUMBER_LIST,
     ) {
         val pending = ScreenedCallLogPolicy.pendingLog(
             rawNumber = rawNumber,
             flags = flags,
+            rule = rule,
             nowEpochMillis = System.currentTimeMillis(),
         ) ?: return
         val appContext = context.applicationContext

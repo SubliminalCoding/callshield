@@ -27,23 +27,28 @@ class CallShieldScreeningService : CallScreeningService() {
 
         val number = callDetails.handle?.schemeSpecificPart
         val settings = CallHandlingSettingsRepository(this).currentSettings()
-        val flags = flagsForScreenedNumber(
+        val callerVerificationStatus = callerVerificationStatusFor(callDetails)
+        val decision = decisionForScreenedNumber(
             number = number,
             settings = settings,
-            callerVerificationStatus = callerVerificationStatusFor(callDetails),
+            callerVerificationStatus = callerVerificationStatus,
         )
-        ScreenedCallLogger.recordAsync(this, number, flags)
+        val flags = ScreeningResponsePolicy.flagsFor(
+            block = decision.shouldBlock,
+            settings = settings,
+        )
+        ScreenedCallLogger.recordAsync(this, number, flags, decision.rule)
 
         respondToCall(callDetails, buildResponse(flags))
     }
 
     companion object {
-        fun flagsForScreenedNumber(
+        fun decisionForScreenedNumber(
             number: String?,
             settings: CallHandlingSettings,
             callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
-        ): ScreeningResponseFlags {
-            val block = BlockDecider.shouldBlock(
+        ): BlockDecision =
+            BlockDecider.decide(
                 rawNumber = number.orEmpty(),
                 callerVerificationStatus = callerVerificationStatus,
                 autoBlockFailedVerification = settings.autoBlockFailedVerification,
@@ -51,6 +56,17 @@ class CallShieldScreeningService : CallScreeningService() {
                 blockNeighborSpoofNumbers = settings.blockNeighborSpoofNumbers,
                 ownNumber = settings.ownNumber,
             )
+
+        fun flagsForScreenedNumber(
+            number: String?,
+            settings: CallHandlingSettings,
+            callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+        ): ScreeningResponseFlags {
+            val block = decisionForScreenedNumber(
+                number = number,
+                settings = settings,
+                callerVerificationStatus = callerVerificationStatus,
+            ).shouldBlock
             return ScreeningResponsePolicy.flagsFor(
                 block = block,
                 settings = settings,

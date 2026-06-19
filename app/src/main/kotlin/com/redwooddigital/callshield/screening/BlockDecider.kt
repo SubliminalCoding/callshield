@@ -28,7 +28,24 @@ object BlockDecider {
         blockWithheldNumbers: Boolean = false,
         blockNeighborSpoofNumbers: Boolean = false,
         ownNumber: String = "",
-    ): Boolean {
+    ): Boolean =
+        decide(
+            rawNumber = rawNumber,
+            callerVerificationStatus = callerVerificationStatus,
+            autoBlockFailedVerification = autoBlockFailedVerification,
+            blockWithheldNumbers = blockWithheldNumbers,
+            blockNeighborSpoofNumbers = blockNeighborSpoofNumbers,
+            ownNumber = ownNumber,
+        ).shouldBlock
+
+    fun decide(
+        rawNumber: String,
+        callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+        autoBlockFailedVerification: Boolean = false,
+        blockWithheldNumbers: Boolean = false,
+        blockNeighborSpoofNumbers: Boolean = false,
+        ownNumber: String = "",
+    ): BlockDecision {
         val currentRules = ruleSets
         val normalized = normalize(rawNumber)
 
@@ -36,37 +53,45 @@ object BlockDecider {
         //   1. allowlist  -> always allow
         //   2. blocklist  -> always block (even if the number is a contact)
         if (normalized.isNotEmpty()) {
-            if (normalized in currentRules.allowedNumbers) return false
-            if (normalized in currentRules.blockedNumbers) return true
-            if (currentRules.allowedPrefixes.any { normalized.startsWith(it) }) return false
-            if (currentRules.blockedPrefixes.any { normalized.startsWith(it) }) return true
+            if (normalized in currentRules.allowedNumbers) return BlockDecision.ALLOWLIST
+            if (normalized in currentRules.blockedNumbers) return BlockDecision.block(BlockRule.NUMBER_LIST, 100)
+            if (currentRules.allowedPrefixes.any { normalized.startsWith(it) }) return BlockDecision.ALLOWLIST
+            if (currentRules.blockedPrefixes.any { normalized.startsWith(it) }) {
+                return BlockDecision.block(BlockRule.PREFIX, 80)
+            }
         }
 
-        if (normalized.isEmpty() && blockWithheldNumbers) return true
+        if (normalized.isEmpty() && blockWithheldNumbers) {
+            return BlockDecision.block(BlockRule.WITHHELD, 70)
+        }
 
         if (
             blockNeighborSpoofNumbers &&
             isNeighborSpoof(normalized, normalize(ownNumber))
         ) {
-            return true
+            return BlockDecision.block(BlockRule.NEIGHBOR_SPOOF, 60)
         }
 
         if (
             autoBlockFailedVerification &&
             callerVerificationStatus == CallerVerificationStatus.FAILED
         ) {
-            return true
+            return BlockDecision.block(BlockRule.FAILED_VERIFICATION, 60)
         }
 
         // Contacts-only (allowlist) mode: allow ONLY known contacts (and the
         // allowlist, handled above). Unknown/withheld callers — whose number
         // normalizes to empty — are not contacts, so they are blocked.
         if (currentRules.contactsOnlyMode) {
-            return normalized.isEmpty() || normalized !in currentRules.contactNumbers
+            return if (normalized.isEmpty() || normalized !in currentRules.contactNumbers) {
+                BlockDecision.block(BlockRule.CONTACTS_ONLY, 50)
+            } else {
+                BlockDecision.ALLOWED
+            }
         }
 
         // Default mode: block only what is explicitly on the blocklist.
-        return false
+        return BlockDecision.ALLOWED
     }
 
     fun normalize(number: String): String =
@@ -98,6 +123,31 @@ enum class CallerVerificationStatus {
     PASSED,
     NOT_VERIFIED,
     UNKNOWN,
+}
+
+data class BlockDecision(
+    val shouldBlock: Boolean,
+    val rule: BlockRule,
+    val score: Int,
+) {
+    companion object {
+        val ALLOWED = BlockDecision(shouldBlock = false, rule = BlockRule.NONE, score = 0)
+        val ALLOWLIST = BlockDecision(shouldBlock = false, rule = BlockRule.ALLOWLIST, score = 0)
+
+        fun block(rule: BlockRule, score: Int): BlockDecision =
+            BlockDecision(shouldBlock = true, rule = rule, score = score)
+    }
+}
+
+enum class BlockRule(val logKey: String) {
+    NONE("none"),
+    ALLOWLIST("allowlist"),
+    NUMBER_LIST("number_list"),
+    PREFIX("prefix"),
+    WITHHELD("withheld"),
+    NEIGHBOR_SPOOF("neighbor_spoof"),
+    FAILED_VERIFICATION("failed_verification"),
+    CONTACTS_ONLY("contacts_only"),
 }
 
 data class ScreeningRuleSets(

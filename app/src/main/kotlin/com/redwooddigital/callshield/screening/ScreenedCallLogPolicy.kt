@@ -19,6 +19,7 @@ object ScreenedCallLogPolicy {
     fun pendingLog(
         rawNumber: String?,
         flags: ScreeningResponseFlags,
+        rule: BlockRule = BlockRule.NUMBER_LIST,
         nowEpochMillis: Long,
     ): PendingScreenedCallLog? {
         if (flags.skipCallLog) return null
@@ -29,8 +30,8 @@ object ScreenedCallLogPolicy {
             flags.silenceCall -> DECISION_SILENCED
             else -> DECISION_ALLOWED
         }
-        val rule = when (decision) {
-            DECISION_REJECTED, DECISION_SILENCED -> RULE_NUMBER_LIST
+        val logRule = when (decision) {
+            DECISION_REJECTED, DECISION_SILENCED -> rule.logKey
             else -> RULE_NONE
         }
 
@@ -39,7 +40,7 @@ object ScreenedCallLogPolicy {
             normalizedNumber = normalized,
             screenedAtEpochMillis = nowEpochMillis,
             decision = decision,
-            rule = rule,
+            rule = logRule,
             skipCallLog = false,
         )
     }
