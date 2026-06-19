@@ -7,10 +7,12 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 import com.redwooddigital.callshield.data.CallShieldDatabase
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.ScreenedCallLogRepository
@@ -46,6 +48,8 @@ class MainActivity : Activity() {
     private lateinit var blockedNumberStatusView: TextView
     private lateinit var blockedNumberRows: LinearLayout
     private lateinit var storedNumberRepository: StoredNumberRepository
+    private lateinit var callHandlingSettingsRepository: CallHandlingSettingsRepository
+    private lateinit var failedVerificationCheckbox: CheckBox
     private lateinit var screenedCallLogRepository: ScreenedCallLogRepository
     private lateinit var screenedCallLogStatusView: TextView
     private lateinit var screenedCallLogRows: LinearLayout
@@ -60,11 +64,13 @@ class MainActivity : Activity() {
         storedNumberRepository = StoredNumberRepository(
             CallShieldDatabase.getInstance(this).storedNumberDao()
         )
+        callHandlingSettingsRepository = CallHandlingSettingsRepository(this)
         screenedCallLogRepository = ScreenedCallLogRepository(
             CallShieldDatabase.getInstance(this).screenedCallLogDao()
         )
         setContentView(createContentView())
         refreshRoleState()
+        refreshCallHandlingSettings()
         refreshBlockedNumbers()
         refreshScreenedCallLog()
     }
@@ -73,6 +79,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (::titleView.isInitialized) {
             refreshRoleState()
+            refreshCallHandlingSettings()
             refreshBlockedNumbers()
             refreshScreenedCallLog()
         }
@@ -114,6 +121,21 @@ class MainActivity : Activity() {
                 textSize = 15f
                 setTextColor(getColor(R.color.callshield_text_secondary))
                 setPadding(0, 32, 0, 0)
+            }
+            val spamRulesTitle = TextView(this@MainActivity).apply {
+                text = "Spam rules"
+                textSize = 22f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setPadding(0, 56, 0, 12)
+            }
+            failedVerificationCheckbox = CheckBox(this@MainActivity).apply {
+                text = "Block failed caller verification"
+                textSize = 16f
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setOnCheckedChangeListener { _, isChecked ->
+                    callHandlingSettingsRepository.setAutoBlockFailedVerification(isChecked)
+                }
             }
 
             val blocklistTitle = TextView(this@MainActivity).apply {
@@ -169,6 +191,8 @@ class MainActivity : Activity() {
             addView(bodyView)
             addView(requestRoleButton)
             addView(profileGuidanceView)
+            addView(spamRulesTitle)
+            addView(failedVerificationCheckbox)
             addView(blocklistTitle)
             addView(blockedNumberStatusView)
             addView(blockedNumberInput)
@@ -223,6 +247,15 @@ class MainActivity : Activity() {
     private fun isScreeningRoleHeld(): Boolean {
         val roleManager = getSystemService(RoleManager::class.java) ?: return false
         return roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+    }
+
+    private fun refreshCallHandlingSettings() {
+        val settings = callHandlingSettingsRepository.currentSettings()
+        failedVerificationCheckbox.setOnCheckedChangeListener(null)
+        failedVerificationCheckbox.isChecked = settings.autoBlockFailedVerification
+        failedVerificationCheckbox.setOnCheckedChangeListener { _, isChecked ->
+            callHandlingSettingsRepository.setAutoBlockFailedVerification(isChecked)
+        }
     }
 
     private fun refreshBlockedNumbers() {

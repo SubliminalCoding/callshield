@@ -51,4 +51,17 @@ class CallShieldScreeningServiceTest {
         assertFalse(response.getSkipCallLog())
         assertFalse(response.getSkipNotification())
     }
+
+    @Test
+    fun failedVerificationBuildsRejectingCallResponseWhenOptedIn() {
+        val flags = CallShieldScreeningService.flagsForScreenedNumber(
+            number = "+15559999999",
+            settings = CallHandlingSettings(autoBlockFailedVerification = true),
+            callerVerificationStatus = CallerVerificationStatus.FAILED,
+        )
+
+        assertTrue(flags.disallowCall)
+        assertTrue(flags.rejectCall)
+        assertFalse(flags.silenceCall)
+    }
 }

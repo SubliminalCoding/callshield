@@ -1,7 +1,9 @@
 package com.redwooddigital.callshield.screening
 
+import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import android.telecom.Connection
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 
 /**
@@ -25,7 +27,11 @@ class CallShieldScreeningService : CallScreeningService() {
 
         val number = callDetails.handle?.schemeSpecificPart
         val settings = CallHandlingSettingsRepository(this).currentSettings()
-        val flags = flagsForScreenedNumber(number, settings)
+        val flags = flagsForScreenedNumber(
+            number = number,
+            settings = settings,
+            callerVerificationStatus = callerVerificationStatusFor(callDetails),
+        )
         ScreenedCallLogger.recordAsync(this, number, flags)
 
         respondToCall(callDetails, buildResponse(flags))
@@ -35,8 +41,13 @@ class CallShieldScreeningService : CallScreeningService() {
         fun flagsForScreenedNumber(
             number: String?,
             settings: CallHandlingSettings,
+            callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
         ): ScreeningResponseFlags {
-            val block = number != null && BlockDecider.shouldBlock(number)
+            val block = BlockDecider.shouldBlock(
+                rawNumber = number.orEmpty(),
+                callerVerificationStatus = callerVerificationStatus,
+                autoBlockFailedVerification = settings.autoBlockFailedVerification,
+            )
             return ScreeningResponsePolicy.flagsFor(
                 block = block,
                 settings = settings,
@@ -49,6 +60,18 @@ class CallShieldScreeningService : CallScreeningService() {
         ): CallResponse {
             return buildResponse(flagsForScreenedNumber(number, settings))
         }
+
+        private fun callerVerificationStatusFor(callDetails: Call.Details): CallerVerificationStatus =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                when (callDetails.callerNumberVerificationStatus) {
+                    Connection.VERIFICATION_STATUS_FAILED -> CallerVerificationStatus.FAILED
+                    Connection.VERIFICATION_STATUS_PASSED -> CallerVerificationStatus.PASSED
+                    Connection.VERIFICATION_STATUS_NOT_VERIFIED -> CallerVerificationStatus.NOT_VERIFIED
+                    else -> CallerVerificationStatus.UNKNOWN
+                }
+            } else {
+                CallerVerificationStatus.UNKNOWN
+            }
 
         private fun buildResponse(flags: ScreeningResponseFlags): CallResponse =
             CallResponse.Builder()

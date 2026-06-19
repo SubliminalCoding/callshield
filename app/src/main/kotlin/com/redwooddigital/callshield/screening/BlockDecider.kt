@@ -21,7 +21,11 @@ object BlockDecider {
         ruleSets = newRuleSets.normalized()
     }
 
-    fun shouldBlock(rawNumber: String): Boolean {
+    fun shouldBlock(
+        rawNumber: String,
+        callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+        autoBlockFailedVerification: Boolean = false,
+    ): Boolean {
         val currentRules = ruleSets
         val normalized = normalize(rawNumber)
 
@@ -31,6 +35,13 @@ object BlockDecider {
         if (normalized.isNotEmpty()) {
             if (normalized in currentRules.allowedNumbers) return false
             if (normalized in currentRules.blockedNumbers) return true
+        }
+
+        if (
+            autoBlockFailedVerification &&
+            callerVerificationStatus == CallerVerificationStatus.FAILED
+        ) {
+            return true
         }
 
         // Contacts-only (allowlist) mode: allow ONLY known contacts (and the
@@ -50,6 +61,13 @@ object BlockDecider {
                 if (c.isDigit() || c == '+') append(c)
             }
         }
+}
+
+enum class CallerVerificationStatus {
+    FAILED,
+    PASSED,
+    NOT_VERIFIED,
+    UNKNOWN,
 }
 
 data class ScreeningRuleSets(

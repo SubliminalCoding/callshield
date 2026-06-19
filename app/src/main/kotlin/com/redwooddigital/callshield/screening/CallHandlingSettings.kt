@@ -4,6 +4,7 @@ data class CallHandlingSettings(
     val blockedCallAction: BlockedCallAction = BlockedCallAction.REJECT,
     val skipBlockedCallLog: Boolean = false,
     val skipBlockedCallNotification: Boolean = false,
+    val autoBlockFailedVerification: Boolean = false,
 )
 
 enum class BlockedCallAction {

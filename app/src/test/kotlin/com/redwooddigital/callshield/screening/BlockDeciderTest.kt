@@ -134,4 +134,55 @@ class BlockDeciderTest {
 
         assertFalse(BlockDecider.shouldBlock("+15559999999"))
     }
+
+    @Test
+    fun failedVerificationIsAllowedWhenAutoBlockIsOff() {
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559999999",
+                callerVerificationStatus = CallerVerificationStatus.FAILED,
+                autoBlockFailedVerification = false,
+            )
+        )
+    }
+
+    @Test
+    fun failedVerificationBlocksWhenAutoBlockIsOn() {
+        assertTrue(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559999999",
+                callerVerificationStatus = CallerVerificationStatus.FAILED,
+                autoBlockFailedVerification = true,
+            )
+        )
+    }
+
+    @Test
+    fun allowlistWinsOverFailedVerificationAutoBlock() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                allowedNumbers = setOf("+15559999999"),
+            )
+        )
+
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559999999",
+                callerVerificationStatus = CallerVerificationStatus.FAILED,
+                autoBlockFailedVerification = true,
+            )
+        )
+    }
+
+    @Test
+    fun passedVerificationDoesNotBlockByItself() {
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559999999",
+                callerVerificationStatus = CallerVerificationStatus.PASSED,
+                autoBlockFailedVerification = true,
+            )
+        )
+    }
 }
