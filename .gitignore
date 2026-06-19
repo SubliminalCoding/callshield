@@ -8,3 +8,8 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+# agent coordination artifacts
+.ntm/
+.beads/.br_history/
+MARCHING_ORDERS.md

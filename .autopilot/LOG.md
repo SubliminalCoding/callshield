@@ -7,3 +7,13 @@
   4/4 unit tests pass (commit d213f63). Wrote 22-bead phased backlog with deps.
   Launched ntm swarm (3×cod gpt-5.5 + 1×cc opus, auto-restart). Intent + decision
   inbox seeded. Tending loop next.
+- 2026-06-19 — Loop tick 1. Swarm re-spawned clean. Fixed two launch failures:
+  (a) running Codex TUIs rename their panes, breaking `ntm send --cod` targeting
+  → drive panes directly via `tmux send-keys`; (b) cc/opus blocked on claude's
+  first-run "trust this folder" prompt → confirmed, claude now live. All 4 agents
+  working. 2 beads in progress (qzw Room store, 2zc role onboarding).
+- 2026-06-19 — Loop tick 2 (~9 min in). Healthy burndown: 5 beads CLOSED (role
+  onboarding, Room store, rule-loading, privacy, profile guidance), 4 in progress,
+  7 ready, 8 commits. All 4 agents stable + working. Holding independent green
+  check until convergence to avoid build-dir contention with in-flight agents.
+  Lengthening tick cadence to ~20 min now that the swarm is self-sustaining.
