@@ -108,7 +108,7 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, 16)
             }
             blockedNumberInput = EditText(this@MainActivity).apply {
-                hint = "Phone number"
+                hint = "+15551234567"
                 inputType = InputType.TYPE_CLASS_PHONE
                 setSingleLine(true)
             }
@@ -190,7 +190,7 @@ class MainActivity : Activity() {
     private fun submitBlockedNumber() {
         val rawNumber = blockedNumberInput.text.toString()
         if (StoredNumberInput.normalizedOrNull(rawNumber) == null) {
-            blockedNumberInput.error = "Enter a phone number"
+            blockedNumberInput.error = "Use E.164 format, e.g. +15551234567"
             return
         }
 
@@ -206,7 +206,7 @@ class MainActivity : Activity() {
                     clearBlockedNumberEditor()
                     blockedNumberStatusView.text = "Blocked number saved."
                 } else {
-                    blockedNumberStatusView.text = "Enter a phone number."
+                    blockedNumberStatusView.text = "Use E.164 format, e.g. +15551234567."
                 }
                 renderBlockedNumbers(entries)
             }
