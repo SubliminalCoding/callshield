@@ -14,7 +14,14 @@ import android.telecom.CallScreeningService
  */
 class CallShieldScreeningService : CallScreeningService() {
 
+    override fun onCreate() {
+        super.onCreate()
+        ScreeningRulesRefresher.refreshAsync(this)
+    }
+
     override fun onScreenCall(callDetails: Call.Details) {
+        ScreeningRulesRefresher.refreshBlocking(this)
+
         val number = callDetails.handle?.schemeSpecificPart
         val block = number != null && BlockDecider.shouldBlock(number)
 
