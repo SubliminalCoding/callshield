@@ -55,4 +55,83 @@ class BlockDeciderTest {
 
         assertTrue(BlockDecider.shouldBlock("+15551234567"))
     }
+
+    @Test
+    fun contactsOnlyModeBlocksUnknownNonContact() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactsOnlyMode = true,
+                contactNumbers = setOf("+15551234567"),
+            )
+        )
+
+        assertTrue(BlockDecider.shouldBlock("+15559999999"))
+    }
+
+    @Test
+    fun contactsOnlyModeAllowsKnownContactIgnoringFormatting() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactsOnlyMode = true,
+                contactNumbers = setOf("+1 (555) 123-4567"),
+            )
+        )
+
+        assertFalse(BlockDecider.shouldBlock("+15551234567"))
+    }
+
+    @Test
+    fun contactsOnlyModeAllowsExplicitAllowlistEvenWhenNotAContact() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                allowedNumbers = setOf("+15558887777"),
+                contactsOnlyMode = true,
+                contactNumbers = emptySet(),
+            )
+        )
+
+        assertFalse(BlockDecider.shouldBlock("+15558887777"))
+    }
+
+    @Test
+    fun contactsOnlyModeStillBlocksExplicitlyBlockedContact() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = setOf("+15551234567"),
+                contactsOnlyMode = true,
+                contactNumbers = setOf("+15551234567"),
+            )
+        )
+
+        assertTrue(BlockDecider.shouldBlock("+15551234567"))
+    }
+
+    @Test
+    fun contactsOnlyModeBlocksWithheldOrUnknownCaller() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactsOnlyMode = true,
+                contactNumbers = setOf("+15551234567"),
+            )
+        )
+
+        assertTrue(BlockDecider.shouldBlock(""))
+    }
+
+    @Test
+    fun contactsOnlyModeOffIgnoresContactsAndAllowsUnknown() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactsOnlyMode = false,
+                contactNumbers = setOf("+15551234567"),
+            )
+        )
+
+        assertFalse(BlockDecider.shouldBlock("+15559999999"))
+    }
 }

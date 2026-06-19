@@ -3,6 +3,8 @@ package com.redwooddigital.callshield.screening
 import android.content.Context
 import android.os.Looper
 import android.util.Log
+import com.redwooddigital.callshield.data.ContactNumberSource
+import com.redwooddigital.callshield.data.ScreeningModeSettings
 import com.redwooddigital.callshield.data.StoredNumberRepositories
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -42,7 +44,16 @@ object ScreeningRulesRefresher {
 
     private fun refreshFromStorage(context: Context): Boolean =
         runCatching {
-            val ruleSets = StoredNumberRepositories.forContext(context).currentRuleSets()
+            val base = StoredNumberRepositories.forContext(context).currentRuleSets()
+            val contactsOnly = ScreeningModeSettings(context).isContactsOnlyMode()
+            // Only read contacts when the mode is on, so we never touch the
+            // contacts provider unless the user opted in.
+            val contacts =
+                if (contactsOnly) ContactNumberSource(context).normalizedContactNumbers() else emptySet()
+            val ruleSets = base.copy(
+                contactsOnlyMode = contactsOnly,
+                contactNumbers = contacts,
+            )
             BlockDecider.replaceRuleSets(ruleSets)
             true
         }.getOrElse { error ->

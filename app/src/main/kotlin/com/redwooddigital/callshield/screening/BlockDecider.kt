@@ -22,11 +22,26 @@ object BlockDecider {
     }
 
     fun shouldBlock(rawNumber: String): Boolean {
-        val normalized = normalize(rawNumber)
-        if (normalized.isEmpty()) return false
         val currentRules = ruleSets
-        if (normalized in currentRules.allowedNumbers) return false
-        return normalized in currentRules.blockedNumbers
+        val normalized = normalize(rawNumber)
+
+        // Explicit user choices always win, in this precedence:
+        //   1. allowlist  -> always allow
+        //   2. blocklist  -> always block (even if the number is a contact)
+        if (normalized.isNotEmpty()) {
+            if (normalized in currentRules.allowedNumbers) return false
+            if (normalized in currentRules.blockedNumbers) return true
+        }
+
+        // Contacts-only (allowlist) mode: allow ONLY known contacts (and the
+        // allowlist, handled above). Unknown/withheld callers — whose number
+        // normalizes to empty — are not contacts, so they are blocked.
+        if (currentRules.contactsOnlyMode) {
+            return normalized.isEmpty() || normalized !in currentRules.contactNumbers
+        }
+
+        // Default mode: block only what is explicitly on the blocklist.
+        return false
     }
 
     fun normalize(number: String): String =
@@ -40,15 +55,28 @@ object BlockDecider {
 data class ScreeningRuleSets(
     val blockedNumbers: Set<String>,
     val allowedNumbers: Set<String> = emptySet(),
+    /**
+     * When true, only numbers in [contactNumbers] (or the allowlist) are let
+     * through; everything else — including withheld/unknown callers — is
+     * blocked. Off by default, so the default behavior is unchanged.
+     */
+    val contactsOnlyMode: Boolean = false,
+    /** Normalized numbers known from the user's contacts (Contact Scopes aware). */
+    val contactNumbers: Set<String> = emptySet(),
 ) {
     fun normalized(): ScreeningRuleSets =
         ScreeningRuleSets(
-            blockedNumbers = blockedNumbers.mapNotNullTo(mutableSetOf()) { normalizedOrNull(it) },
-            allowedNumbers = allowedNumbers.mapNotNullTo(mutableSetOf()) { normalizedOrNull(it) },
+            blockedNumbers = blockedNumbers.normalizeNumbers(),
+            allowedNumbers = allowedNumbers.normalizeNumbers(),
+            contactsOnlyMode = contactsOnlyMode,
+            contactNumbers = contactNumbers.normalizeNumbers(),
         )
 
     companion object {
-        val EMPTY = ScreeningRuleSets(blockedNumbers = emptySet(), allowedNumbers = emptySet())
+        val EMPTY = ScreeningRuleSets(blockedNumbers = emptySet())
+
+        private fun Set<String>.normalizeNumbers(): Set<String> =
+            mapNotNullTo(mutableSetOf()) { normalizedOrNull(it) }
 
         private fun normalizedOrNull(rawNumber: String): String? {
             val normalized = BlockDecider.normalize(rawNumber)
