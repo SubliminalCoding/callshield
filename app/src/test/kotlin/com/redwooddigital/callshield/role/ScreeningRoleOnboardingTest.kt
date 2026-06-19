@@ -19,6 +19,7 @@ class ScreeningRoleOnboardingTest {
         assertEquals("Call screening is active", ui.title)
         assertEquals("Role granted", ui.actionText)
         assertFalse(ui.actionEnabled)
+        assertGrapheneOsProfileGuidance(ui)
     }
 
     @Test
@@ -34,6 +35,7 @@ class ScreeningRoleOnboardingTest {
         assertEquals("Call screening not granted", ui.title)
         assertEquals("Grant role", ui.actionText)
         assertTrue(ui.actionEnabled)
+        assertGrapheneOsProfileGuidance(ui)
     }
 
     @Test
@@ -49,6 +51,7 @@ class ScreeningRoleOnboardingTest {
         assertEquals("Call screening not granted", ui.title)
         assertEquals("Request again", ui.actionText)
         assertTrue(ui.actionEnabled)
+        assertGrapheneOsProfileGuidance(ui)
     }
 
     @Test
@@ -64,5 +67,13 @@ class ScreeningRoleOnboardingTest {
         assertEquals("Call screening unavailable", ui.title)
         assertEquals("Role unavailable", ui.actionText)
         assertFalse(ui.actionEnabled)
+        assertGrapheneOsProfileGuidance(ui)
+    }
+
+    private fun assertGrapheneOsProfileGuidance(ui: ScreeningRoleUi) {
+        assertTrue(ui.profileGuidance.contains("owner profile"))
+        assertTrue(ui.profileGuidance.contains("secondary profile"))
+        assertTrue(ui.profileGuidance.contains("foreground profile"))
+        assertTrue(ui.profileGuidance.contains("backgrounded secondary profile will not screen"))
     }
 }

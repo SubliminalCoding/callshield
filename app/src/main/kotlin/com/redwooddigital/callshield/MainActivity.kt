@@ -25,6 +25,7 @@ import com.redwooddigital.callshield.role.ScreeningRoleState
 class MainActivity : Activity() {
     private lateinit var titleView: TextView
     private lateinit var bodyView: TextView
+    private lateinit var profileGuidanceView: TextView
     private lateinit var requestRoleButton: Button
     private var roleRequestDenied = false
 
@@ -60,15 +61,20 @@ class MainActivity : Activity() {
             }
             bodyView = TextView(this@MainActivity).apply {
                 textSize = 16f
-                setPadding(0, 24, 0, 32)
+                setPadding(0, 24, 0, 24)
             }
             requestRoleButton = Button(this@MainActivity).apply {
                 setOnClickListener { requestScreeningRole() }
+            }
+            profileGuidanceView = TextView(this@MainActivity).apply {
+                textSize = 15f
+                setPadding(0, 32, 0, 0)
             }
 
             addView(titleView)
             addView(bodyView)
             addView(requestRoleButton)
+            addView(profileGuidanceView)
         }
 
     private fun refreshRoleState() {
@@ -85,6 +91,7 @@ class MainActivity : Activity() {
         val ui = ScreeningRoleOnboarding.render(state)
         titleView.text = ui.title
         bodyView.text = ui.body
+        profileGuidanceView.text = ui.profileGuidance
         requestRoleButton.text = ui.actionText
         requestRoleButton.isEnabled = ui.actionEnabled
     }
