@@ -1,6 +1,5 @@
 package com.redwooddigital.callshield.data
 
-import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.ScreeningRuleSets
 
 class StoredNumberRepository(
@@ -29,6 +28,10 @@ class StoredNumberRepository(
         delete(rawNumber, StoredNumberListType.BLOCKED)
     }
 
+    fun deleteBlockedEntry(entry: StoredNumberEntry) {
+        dao.deleteByNumber(StoredNumberListType.BLOCKED, entry.normalizedNumber)
+    }
+
     fun deleteAllowedNumber(rawNumber: String) {
         delete(rawNumber, StoredNumberListType.ALLOWED)
     }
@@ -51,8 +54,6 @@ class StoredNumberRepository(
         dao.deleteByNumber(listType, normalized)
     }
 
-    private fun normalizedOrNull(rawNumber: String): String? {
-        val normalized = BlockDecider.normalize(rawNumber)
-        return normalized.ifEmpty { null }
-    }
+    private fun normalizedOrNull(rawNumber: String): String? =
+        StoredNumberInput.normalizedOrNull(rawNumber)
 }

@@ -3,12 +3,20 @@ package com.redwooddigital.callshield
 import android.app.Activity
 import android.app.role.RoleManager
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import com.redwooddigital.callshield.data.CallShieldDatabase
+import com.redwooddigital.callshield.data.StoredNumberEntry
+import com.redwooddigital.callshield.data.StoredNumberInput
+import com.redwooddigital.callshield.data.StoredNumberRepository
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
+import java.util.concurrent.Executors
 
 /**
  * Entry point for granting the CALL_SCREENING role so CallShield's
@@ -27,19 +35,38 @@ class MainActivity : Activity() {
     private lateinit var bodyView: TextView
     private lateinit var profileGuidanceView: TextView
     private lateinit var requestRoleButton: Button
+    private lateinit var blockedNumberInput: EditText
+    private lateinit var blockedNumberActionButton: Button
+    private lateinit var blockedNumberCancelButton: Button
+    private lateinit var blockedNumberStatusView: TextView
+    private lateinit var blockedNumberRows: LinearLayout
+    private lateinit var storedNumberRepository: StoredNumberRepository
+
+    private val databaseExecutor = Executors.newSingleThreadExecutor()
     private var roleRequestDenied = false
+    private var editingBlockedNumber: StoredNumberEntry? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        storedNumberRepository = StoredNumberRepository(
+            CallShieldDatabase.getInstance(this).storedNumberDao()
+        )
         setContentView(createContentView())
         refreshRoleState()
+        refreshBlockedNumbers()
     }
 
     override fun onResume() {
         super.onResume()
         if (::titleView.isInitialized) {
             refreshRoleState()
+            refreshBlockedNumbers()
         }
+    }
+
+    override fun onDestroy() {
+        databaseExecutor.shutdown()
+        super.onDestroy()
     }
 
     @Deprecated("startActivityForResult is sufficient for this minSdk 29 baseline.")
@@ -51,8 +78,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun createContentView(): View =
-        LinearLayout(this).apply {
+    private fun createContentView(): View {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
 
@@ -71,11 +98,47 @@ class MainActivity : Activity() {
                 setPadding(0, 32, 0, 0)
             }
 
+            val blocklistTitle = TextView(this@MainActivity).apply {
+                text = "Blocked numbers"
+                textSize = 22f
+                setPadding(0, 56, 0, 12)
+            }
+            blockedNumberStatusView = TextView(this@MainActivity).apply {
+                textSize = 15f
+                setPadding(0, 0, 0, 16)
+            }
+            blockedNumberInput = EditText(this@MainActivity).apply {
+                hint = "Phone number"
+                inputType = InputType.TYPE_CLASS_PHONE
+                setSingleLine(true)
+            }
+            blockedNumberActionButton = Button(this@MainActivity).apply {
+                text = "Add"
+                setOnClickListener { submitBlockedNumber() }
+            }
+            blockedNumberCancelButton = Button(this@MainActivity).apply {
+                text = "Cancel"
+                visibility = View.GONE
+                setOnClickListener { clearBlockedNumberEditor() }
+            }
+            blockedNumberRows = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 16, 0, 0)
+            }
+
             addView(titleView)
             addView(bodyView)
             addView(requestRoleButton)
             addView(profileGuidanceView)
+            addView(blocklistTitle)
+            addView(blockedNumberStatusView)
+            addView(blockedNumberInput)
+            addView(blockedNumberActionButton)
+            addView(blockedNumberCancelButton)
+            addView(blockedNumberRows)
         }
+        return ScrollView(this).apply { addView(content) }
+    }
 
     private fun refreshRoleState() {
         val roleManager = getSystemService(RoleManager::class.java)
@@ -115,6 +178,106 @@ class MainActivity : Activity() {
     private fun isScreeningRoleHeld(): Boolean {
         val roleManager = getSystemService(RoleManager::class.java) ?: return false
         return roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+    }
+
+    private fun refreshBlockedNumbers() {
+        databaseExecutor.execute {
+            val entries = storedNumberRepository.blockedEntries()
+            runOnUiThread { renderBlockedNumbers(entries) }
+        }
+    }
+
+    private fun submitBlockedNumber() {
+        val rawNumber = blockedNumberInput.text.toString()
+        if (StoredNumberInput.normalizedOrNull(rawNumber) == null) {
+            blockedNumberInput.error = "Enter a phone number"
+            return
+        }
+
+        val entryBeingEdited = editingBlockedNumber
+        databaseExecutor.execute {
+            if (entryBeingEdited != null) {
+                storedNumberRepository.deleteBlockedEntry(entryBeingEdited)
+            }
+            val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
+            val entries = storedNumberRepository.blockedEntries()
+            runOnUiThread {
+                if (saved) {
+                    clearBlockedNumberEditor()
+                    blockedNumberStatusView.text = "Blocked number saved."
+                } else {
+                    blockedNumberStatusView.text = "Enter a phone number."
+                }
+                renderBlockedNumbers(entries)
+            }
+        }
+    }
+
+    private fun renderBlockedNumbers(entries: List<StoredNumberEntry>) {
+        blockedNumberRows.removeAllViews()
+        if (entries.isEmpty()) {
+            blockedNumberStatusView.text = "No blocked numbers yet."
+            return
+        }
+
+        blockedNumberStatusView.text = "${entries.size} blocked number${if (entries.size == 1) "" else "s"}."
+        entries.forEach { entry ->
+            blockedNumberRows.addView(createBlockedNumberRow(entry))
+        }
+    }
+
+    private fun createBlockedNumberRow(entry: StoredNumberEntry): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 8, 0, 8)
+
+            val numberLabel = TextView(this@MainActivity).apply {
+                text = entry.displayNumber.ifBlank { entry.normalizedNumber }
+                textSize = 16f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val editButton = Button(this@MainActivity).apply {
+                text = "Edit"
+                setOnClickListener { startEditingBlockedNumber(entry) }
+            }
+            val removeButton = Button(this@MainActivity).apply {
+                text = "Remove"
+                setOnClickListener { removeBlockedNumber(entry) }
+            }
+
+            addView(numberLabel)
+            addView(editButton)
+            addView(removeButton)
+        }
+
+    private fun startEditingBlockedNumber(entry: StoredNumberEntry) {
+        editingBlockedNumber = entry
+        blockedNumberInput.setText(entry.displayNumber.ifBlank { entry.normalizedNumber })
+        blockedNumberActionButton.text = "Save"
+        blockedNumberCancelButton.visibility = View.VISIBLE
+        blockedNumberStatusView.text = "Editing ${entry.displayNumber.ifBlank { entry.normalizedNumber }}."
+    }
+
+    private fun clearBlockedNumberEditor() {
+        editingBlockedNumber = null
+        blockedNumberInput.text.clear()
+        blockedNumberInput.error = null
+        blockedNumberActionButton.text = "Add"
+        blockedNumberCancelButton.visibility = View.GONE
+    }
+
+    private fun removeBlockedNumber(entry: StoredNumberEntry) {
+        databaseExecutor.execute {
+            storedNumberRepository.deleteBlockedEntry(entry)
+            val entries = storedNumberRepository.blockedEntries()
+            runOnUiThread {
+                if (editingBlockedNumber?.normalizedNumber == entry.normalizedNumber) {
+                    clearBlockedNumberEditor()
+                }
+                blockedNumberStatusView.text = "Blocked number removed."
+                renderBlockedNumbers(entries)
+            }
+        }
     }
 
     companion object {
