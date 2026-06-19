@@ -2,6 +2,7 @@ package com.redwooddigital.callshield.screening
 
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 
 /**
  * Core call interceptor. Android binds exactly one CallScreeningService per
@@ -24,12 +25,17 @@ class CallShieldScreeningService : CallScreeningService() {
 
         val number = callDetails.handle?.schemeSpecificPart
         val block = number != null && BlockDecider.shouldBlock(number)
+        val flags = ScreeningResponsePolicy.flagsFor(
+            block = block,
+            settings = CallHandlingSettingsRepository(this).currentSettings(),
+        )
 
         val response = CallResponse.Builder()
-            .setDisallowCall(block)
-            .setRejectCall(block)
-            .setSkipCallLog(false)
-            .setSkipNotification(false)
+            .setDisallowCall(flags.disallowCall)
+            .setRejectCall(flags.rejectCall)
+            .setSilenceCall(flags.silenceCall)
+            .setSkipCallLog(flags.skipCallLog)
+            .setSkipNotification(flags.skipNotification)
             .build()
 
         respondToCall(callDetails, response)
