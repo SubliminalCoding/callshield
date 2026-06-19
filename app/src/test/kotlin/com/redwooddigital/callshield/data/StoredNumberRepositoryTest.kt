@@ -1,0 +1,67 @@
+package com.redwooddigital.callshield.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StoredNumberRepositoryTest {
+    private val dao = FakeStoredNumberDao()
+    private val repository = StoredNumberRepository(dao, clock = { 123L })
+
+    @Test
+    fun upsertBlockedNumberStoresNormalizedNumber() {
+        assertTrue(repository.upsertBlockedNumber("+1 (555) 123-4567"))
+
+        assertEquals(setOf("+15551234567"), repository.currentRuleSets().blockedNumbers)
+        assertEquals(emptySet<String>(), repository.currentRuleSets().allowedNumbers)
+    }
+
+    @Test
+    fun upsertAllowedNumberStoresSeparateAllowlistEntry() {
+        assertTrue(repository.upsertAllowedNumber("+1 (555) 123-4567"))
+
+        assertEquals(emptySet<String>(), repository.currentRuleSets().blockedNumbers)
+        assertEquals(setOf("+15551234567"), repository.currentRuleSets().allowedNumbers)
+    }
+
+    @Test
+    fun rejectsBlankOrUnparseableNumbers() {
+        assertFalse(repository.upsertBlockedNumber(" --- "))
+
+        assertEquals(emptySet<String>(), repository.currentRuleSets().blockedNumbers)
+    }
+
+    @Test
+    fun deleteUsesNormalizedForm() {
+        repository.upsertBlockedNumber("+1 (555) 123-4567")
+
+        repository.deleteBlockedNumber("+15551234567")
+
+        assertEquals(emptySet<String>(), repository.currentRuleSets().blockedNumbers)
+    }
+
+    private class FakeStoredNumberDao : StoredNumberDao {
+        private val entries = mutableMapOf<Pair<String, String>, StoredNumberEntry>()
+
+        override fun entriesForList(listType: String): List<StoredNumberEntry> =
+            entries.values
+                .filter { it.listType == listType }
+                .sortedBy { it.normalizedNumber }
+
+        override fun normalizedNumbersForList(listType: String): List<String> =
+            entriesForList(listType).map { it.normalizedNumber }
+
+        override fun upsert(entry: StoredNumberEntry) {
+            entries[entry.listType to entry.normalizedNumber] = entry
+        }
+
+        override fun delete(entry: StoredNumberEntry) {
+            entries.remove(entry.listType to entry.normalizedNumber)
+        }
+
+        override fun deleteByNumber(listType: String, normalizedNumber: String) {
+            entries.remove(listType to normalizedNumber)
+        }
+    }
+}

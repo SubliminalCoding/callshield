@@ -15,12 +15,18 @@ object BlockDecider {
 
     /** Replaced at runtime by the persistent repository (see beads). */
     @Volatile
-    var blockedNumbers: Set<String> = emptySet()
+    private var ruleSets: ScreeningRuleSets = ScreeningRuleSets.EMPTY
+
+    fun replaceRuleSets(newRuleSets: ScreeningRuleSets) {
+        ruleSets = newRuleSets.normalized()
+    }
 
     fun shouldBlock(rawNumber: String): Boolean {
         val normalized = normalize(rawNumber)
         if (normalized.isEmpty()) return false
-        return blockedNumbers.any { normalize(it) == normalized }
+        val currentRules = ruleSets
+        if (normalized in currentRules.allowedNumbers) return false
+        return normalized in currentRules.blockedNumbers
     }
 
     fun normalize(number: String): String =
@@ -29,4 +35,24 @@ object BlockDecider {
                 if (c.isDigit() || c == '+') append(c)
             }
         }
+}
+
+data class ScreeningRuleSets(
+    val blockedNumbers: Set<String>,
+    val allowedNumbers: Set<String> = emptySet(),
+) {
+    fun normalized(): ScreeningRuleSets =
+        ScreeningRuleSets(
+            blockedNumbers = blockedNumbers.mapNotNullTo(mutableSetOf()) { normalizedOrNull(it) },
+            allowedNumbers = allowedNumbers.mapNotNullTo(mutableSetOf()) { normalizedOrNull(it) },
+        )
+
+    companion object {
+        val EMPTY = ScreeningRuleSets(blockedNumbers = emptySet(), allowedNumbers = emptySet())
+
+        private fun normalizedOrNull(rawNumber: String): String? {
+            val normalized = BlockDecider.normalize(rawNumber)
+            return normalized.ifEmpty { null }
+        }
+    }
 }

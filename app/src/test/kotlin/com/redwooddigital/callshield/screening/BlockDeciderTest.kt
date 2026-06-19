@@ -10,18 +10,18 @@ class BlockDeciderTest {
 
     @After
     fun reset() {
-        BlockDecider.blockedNumbers = emptySet()
+        BlockDecider.replaceRuleSets(ScreeningRuleSets.EMPTY)
     }
 
     @Test
     fun blocksKnownNumberIgnoringFormatting() {
-        BlockDecider.blockedNumbers = setOf("+15551234567")
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+15551234567")))
         assertTrue(BlockDecider.shouldBlock("+1 (555) 123-4567"))
     }
 
     @Test
     fun allowsUnknownNumber() {
-        BlockDecider.blockedNumbers = setOf("+15551234567")
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+15551234567")))
         assertFalse(BlockDecider.shouldBlock("+15559999999"))
     }
 
@@ -33,5 +33,26 @@ class BlockDeciderTest {
     @Test
     fun normalizeStripsFormatting() {
         assertEquals("+15551234567", BlockDecider.normalize("+1 (555) 123-4567"))
+    }
+
+    @Test
+    fun allowlistEntryWinsOverBlockedEntry() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = setOf("+15551234567"),
+                allowedNumbers = setOf("+1 (555) 123-4567"),
+            )
+        )
+
+        assertFalse(BlockDecider.shouldBlock("+15551234567"))
+    }
+
+    @Test
+    fun ruleSetsAreNormalizedBeforeMatching() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(blockedNumbers = setOf("+1 (555) 123-4567"))
+        )
+
+        assertTrue(BlockDecider.shouldBlock("+15551234567"))
     }
 }
