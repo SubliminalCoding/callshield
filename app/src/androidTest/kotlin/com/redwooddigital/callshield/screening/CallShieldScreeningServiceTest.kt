@@ -1,0 +1,54 @@
+package com.redwooddigital.callshield.screening
+
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CallShieldScreeningServiceTest {
+
+    @After
+    fun reset() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets.EMPTY)
+    }
+
+    @Test
+    fun blockedNumberBuildsRejectingCallResponse() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(blockedNumbers = setOf("+15551234567"))
+        )
+
+        val response = CallShieldScreeningService.buildResponseForScreenedNumber(
+            number = "+1 (555) 123-4567",
+            settings = CallHandlingSettings(),
+        )
+
+        assertTrue(response.getDisallowCall())
+        assertTrue(response.getRejectCall())
+        assertFalse(response.getSilenceCall())
+        assertFalse(response.getSkipCallLog())
+        assertFalse(response.getSkipNotification())
+    }
+
+    @Test
+    fun allowedNumberBuildsNonBlockingCallResponse() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(blockedNumbers = setOf("+15551234567"))
+        )
+
+        val response = CallShieldScreeningService.buildResponseForScreenedNumber(
+            number = "+15559999999",
+            settings = CallHandlingSettings(
+                blockedCallAction = BlockedCallAction.SILENCE,
+                skipBlockedCallLog = true,
+                skipBlockedCallNotification = true,
+            ),
+        )
+
+        assertFalse(response.getDisallowCall())
+        assertFalse(response.getRejectCall())
+        assertFalse(response.getSilenceCall())
+        assertFalse(response.getSkipCallLog())
+        assertFalse(response.getSkipNotification())
+    }
+}

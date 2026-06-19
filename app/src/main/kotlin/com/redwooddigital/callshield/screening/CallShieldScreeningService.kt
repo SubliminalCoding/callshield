@@ -24,20 +24,28 @@ class CallShieldScreeningService : CallScreeningService() {
         ScreeningRulesRefresher.refreshBlocking(this)
 
         val number = callDetails.handle?.schemeSpecificPart
-        val block = number != null && BlockDecider.shouldBlock(number)
-        val flags = ScreeningResponsePolicy.flagsFor(
-            block = block,
-            settings = CallHandlingSettingsRepository(this).currentSettings(),
-        )
+        val settings = CallHandlingSettingsRepository(this).currentSettings()
+        respondToCall(callDetails, buildResponseForScreenedNumber(number, settings))
+    }
 
-        val response = CallResponse.Builder()
-            .setDisallowCall(flags.disallowCall)
-            .setRejectCall(flags.rejectCall)
-            .setSilenceCall(flags.silenceCall)
-            .setSkipCallLog(flags.skipCallLog)
-            .setSkipNotification(flags.skipNotification)
-            .build()
+    companion object {
+        fun buildResponseForScreenedNumber(
+            number: String?,
+            settings: CallHandlingSettings,
+        ): CallResponse {
+            val block = number != null && BlockDecider.shouldBlock(number)
+            val flags = ScreeningResponsePolicy.flagsFor(
+                block = block,
+                settings = settings,
+            )
 
-        respondToCall(callDetails, response)
+            return CallResponse.Builder()
+                .setDisallowCall(flags.disallowCall)
+                .setRejectCall(flags.rejectCall)
+                .setSilenceCall(flags.silenceCall)
+                .setSkipCallLog(flags.skipCallLog)
+                .setSkipNotification(flags.skipNotification)
+                .build()
+        }
     }
 }
