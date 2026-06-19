@@ -10,6 +10,8 @@ class StoredNumberRepository(
         ScreeningRuleSets(
             blockedNumbers = dao.normalizedNumbersForList(StoredNumberListType.BLOCKED).toSet(),
             allowedNumbers = dao.normalizedNumbersForList(StoredNumberListType.ALLOWED).toSet(),
+            blockedPrefixes = dao.normalizedNumbersForList(StoredNumberListType.BLOCKED_PREFIX).toSet(),
+            allowedPrefixes = dao.normalizedNumbersForList(StoredNumberListType.ALLOWED_PREFIX).toSet(),
         ).normalized()
 
     fun blockedEntries(): List<StoredNumberEntry> =
@@ -18,11 +20,23 @@ class StoredNumberRepository(
     fun allowedEntries(): List<StoredNumberEntry> =
         dao.entriesForList(StoredNumberListType.ALLOWED)
 
+    fun blockedPrefixEntries(): List<StoredNumberEntry> =
+        dao.entriesForList(StoredNumberListType.BLOCKED_PREFIX)
+
+    fun allowedPrefixEntries(): List<StoredNumberEntry> =
+        dao.entriesForList(StoredNumberListType.ALLOWED_PREFIX)
+
     fun upsertBlockedNumber(rawNumber: String): Boolean =
         upsert(rawNumber, StoredNumberListType.BLOCKED)
 
     fun upsertAllowedNumber(rawNumber: String): Boolean =
         upsert(rawNumber, StoredNumberListType.ALLOWED)
+
+    fun upsertBlockedPrefix(rawPrefix: String): Boolean =
+        upsert(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
+
+    fun upsertAllowedPrefix(rawPrefix: String): Boolean =
+        upsert(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
 
     fun deleteBlockedNumber(rawNumber: String) {
         delete(rawNumber, StoredNumberListType.BLOCKED)
@@ -34,6 +48,14 @@ class StoredNumberRepository(
 
     fun deleteAllowedNumber(rawNumber: String) {
         delete(rawNumber, StoredNumberListType.ALLOWED)
+    }
+
+    fun deleteBlockedPrefix(rawPrefix: String) {
+        delete(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
+    }
+
+    fun deleteAllowedPrefix(rawPrefix: String) {
+        delete(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
     }
 
     private fun upsert(rawNumber: String, listType: String): Boolean {

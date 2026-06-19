@@ -54,6 +54,8 @@ class MainActivity : Activity() {
     private lateinit var neighborSpoofCheckbox: CheckBox
     private lateinit var ownNumberInput: EditText
     private lateinit var spamRulesStatusView: TextView
+    private lateinit var blockedPrefixInput: EditText
+    private lateinit var allowedPrefixInput: EditText
     private lateinit var screenedCallLogRepository: ScreenedCallLogRepository
     private lateinit var screenedCallLogStatusView: TextView
     private lateinit var screenedCallLogRows: LinearLayout
@@ -173,6 +175,28 @@ class MainActivity : Activity() {
                 setTextColor(getColor(R.color.callshield_text_secondary))
                 setPadding(0, 8, 0, 0)
             }
+            blockedPrefixInput = EditText(this@MainActivity).apply {
+                hint = "Blocked prefix, e.g. +44"
+                inputType = InputType.TYPE_CLASS_PHONE
+                setSingleLine(true)
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setHintTextColor(getColor(R.color.callshield_text_secondary))
+            }
+            val saveBlockedPrefixButton = Button(this@MainActivity).apply {
+                text = "Add blocked prefix"
+                setOnClickListener { savePrefixRule(blockedPrefixInput, allow = false) }
+            }
+            allowedPrefixInput = EditText(this@MainActivity).apply {
+                hint = "Allowed prefix, e.g. +4420"
+                inputType = InputType.TYPE_CLASS_PHONE
+                setSingleLine(true)
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setHintTextColor(getColor(R.color.callshield_text_secondary))
+            }
+            val saveAllowedPrefixButton = Button(this@MainActivity).apply {
+                text = "Add allowed prefix"
+                setOnClickListener { savePrefixRule(allowedPrefixInput, allow = true) }
+            }
 
             val blocklistTitle = TextView(this@MainActivity).apply {
                 text = "Blocked numbers"
@@ -234,6 +258,10 @@ class MainActivity : Activity() {
             addView(ownNumberInput)
             addView(saveSpamRulesButton)
             addView(spamRulesStatusView)
+            addView(blockedPrefixInput)
+            addView(saveBlockedPrefixButton)
+            addView(allowedPrefixInput)
+            addView(saveAllowedPrefixButton)
             addView(blocklistTitle)
             addView(blockedNumberStatusView)
             addView(blockedNumberInput)
@@ -322,6 +350,35 @@ class MainActivity : Activity() {
         ownNumberInput.error = null
         callHandlingSettingsRepository.setOwnNumber(rawOwnNumber)
         spamRulesStatusView.text = "Spam rules saved."
+    }
+
+    private fun savePrefixRule(input: EditText, allow: Boolean) {
+        val rawPrefix = input.text.toString()
+        if (StoredNumberInput.normalizedOrNull(rawPrefix) == null) {
+            input.error = "Use a prefix like +44 or +1555"
+            return
+        }
+
+        input.error = null
+        databaseExecutor.execute {
+            val saved = if (allow) {
+                storedNumberRepository.upsertAllowedPrefix(rawPrefix)
+            } else {
+                storedNumberRepository.upsertBlockedPrefix(rawPrefix)
+            }
+            runOnUiThread {
+                if (saved) {
+                    input.text.clear()
+                    spamRulesStatusView.text = if (allow) {
+                        "Allowed prefix saved."
+                    } else {
+                        "Blocked prefix saved."
+                    }
+                } else {
+                    spamRulesStatusView.text = "Use a prefix like +44 or +1555."
+                }
+            }
+        }
     }
 
     private fun refreshBlockedNumbers() {

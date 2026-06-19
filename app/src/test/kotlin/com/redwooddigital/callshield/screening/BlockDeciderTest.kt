@@ -251,4 +251,42 @@ class BlockDeciderTest {
             )
         )
     }
+
+    @Test
+    fun blockedPrefixBlocksMatchingNumber() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                blockedPrefixes = setOf("+44"),
+            )
+        )
+
+        assertTrue(BlockDecider.shouldBlock("+442071234567"))
+    }
+
+    @Test
+    fun allowedPrefixWinsOverBlockedPrefix() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                blockedPrefixes = setOf("+44"),
+                allowedPrefixes = setOf("+4420"),
+            )
+        )
+
+        assertFalse(BlockDecider.shouldBlock("+442071234567"))
+        assertTrue(BlockDecider.shouldBlock("+441612345678"))
+    }
+
+    @Test
+    fun exactBlockedNumberWinsOverAllowedPrefix() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = setOf("+442071234567"),
+                allowedPrefixes = setOf("+4420"),
+            )
+        )
+
+        assertTrue(BlockDecider.shouldBlock("+442071234567"))
+    }
 }

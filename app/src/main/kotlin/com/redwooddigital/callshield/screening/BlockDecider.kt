@@ -38,6 +38,8 @@ object BlockDecider {
         if (normalized.isNotEmpty()) {
             if (normalized in currentRules.allowedNumbers) return false
             if (normalized in currentRules.blockedNumbers) return true
+            if (currentRules.allowedPrefixes.any { normalized.startsWith(it) }) return false
+            if (currentRules.blockedPrefixes.any { normalized.startsWith(it) }) return true
         }
 
         if (normalized.isEmpty() && blockWithheldNumbers) return true
@@ -101,6 +103,8 @@ enum class CallerVerificationStatus {
 data class ScreeningRuleSets(
     val blockedNumbers: Set<String>,
     val allowedNumbers: Set<String> = emptySet(),
+    val blockedPrefixes: Set<String> = emptySet(),
+    val allowedPrefixes: Set<String> = emptySet(),
     /**
      * When true, only numbers in [contactNumbers] (or the allowlist) are let
      * through; everything else — including withheld/unknown callers — is
@@ -114,6 +118,8 @@ data class ScreeningRuleSets(
         ScreeningRuleSets(
             blockedNumbers = blockedNumbers.normalizeNumbers(),
             allowedNumbers = allowedNumbers.normalizeNumbers(),
+            blockedPrefixes = blockedPrefixes.normalizeNumbers(),
+            allowedPrefixes = allowedPrefixes.normalizeNumbers(),
             contactsOnlyMode = contactsOnlyMode,
             contactNumbers = contactNumbers.normalizeNumbers(),
         )

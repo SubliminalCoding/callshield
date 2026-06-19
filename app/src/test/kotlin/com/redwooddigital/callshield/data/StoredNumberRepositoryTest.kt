@@ -26,6 +26,15 @@ class StoredNumberRepositoryTest {
     }
 
     @Test
+    fun upsertPrefixesStoresSeparateRuleSets() {
+        assertTrue(repository.upsertBlockedPrefix("+44"))
+        assertTrue(repository.upsertAllowedPrefix("+4420"))
+
+        assertEquals(setOf("+44"), repository.currentRuleSets().blockedPrefixes)
+        assertEquals(setOf("+4420"), repository.currentRuleSets().allowedPrefixes)
+    }
+
+    @Test
     fun rejectsBlankOrUnparseableNumbers() {
         assertFalse(repository.upsertBlockedNumber(" --- "))
 
