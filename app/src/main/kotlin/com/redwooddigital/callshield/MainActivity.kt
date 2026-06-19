@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var storedNumberRepository: StoredNumberRepository
     private lateinit var callHandlingSettingsRepository: CallHandlingSettingsRepository
     private lateinit var failedVerificationCheckbox: CheckBox
+    private lateinit var withheldNumberCheckbox: CheckBox
     private lateinit var screenedCallLogRepository: ScreenedCallLogRepository
     private lateinit var screenedCallLogStatusView: TextView
     private lateinit var screenedCallLogRows: LinearLayout
@@ -137,6 +138,14 @@ class MainActivity : Activity() {
                     callHandlingSettingsRepository.setAutoBlockFailedVerification(isChecked)
                 }
             }
+            withheldNumberCheckbox = CheckBox(this@MainActivity).apply {
+                text = "Block withheld numbers"
+                textSize = 16f
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setOnCheckedChangeListener { _, isChecked ->
+                    callHandlingSettingsRepository.setBlockWithheldNumbers(isChecked)
+                }
+            }
 
             val blocklistTitle = TextView(this@MainActivity).apply {
                 text = "Blocked numbers"
@@ -193,6 +202,7 @@ class MainActivity : Activity() {
             addView(profileGuidanceView)
             addView(spamRulesTitle)
             addView(failedVerificationCheckbox)
+            addView(withheldNumberCheckbox)
             addView(blocklistTitle)
             addView(blockedNumberStatusView)
             addView(blockedNumberInput)
@@ -255,6 +265,11 @@ class MainActivity : Activity() {
         failedVerificationCheckbox.isChecked = settings.autoBlockFailedVerification
         failedVerificationCheckbox.setOnCheckedChangeListener { _, isChecked ->
             callHandlingSettingsRepository.setAutoBlockFailedVerification(isChecked)
+        }
+        withheldNumberCheckbox.setOnCheckedChangeListener(null)
+        withheldNumberCheckbox.isChecked = settings.blockWithheldNumbers
+        withheldNumberCheckbox.setOnCheckedChangeListener { _, isChecked ->
+            callHandlingSettingsRepository.setBlockWithheldNumbers(isChecked)
         }
     }
 

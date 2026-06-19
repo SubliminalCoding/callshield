@@ -64,4 +64,16 @@ class CallShieldScreeningServiceTest {
         assertTrue(flags.rejectCall)
         assertFalse(flags.silenceCall)
     }
+
+    @Test
+    fun withheldNumberBuildsRejectingCallResponseWhenOptedIn() {
+        val flags = CallShieldScreeningService.flagsForScreenedNumber(
+            number = null,
+            settings = CallHandlingSettings(blockWithheldNumbers = true),
+        )
+
+        assertTrue(flags.disallowCall)
+        assertTrue(flags.rejectCall)
+        assertFalse(flags.silenceCall)
+    }
 }

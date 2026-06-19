@@ -13,6 +13,7 @@ class CallHandlingSettingsRepository(context: Context) {
             skipBlockedCallLog = prefs.getBoolean(KEY_SKIP_CALL_LOG, false),
             skipBlockedCallNotification = prefs.getBoolean(KEY_SKIP_NOTIFICATION, false),
             autoBlockFailedVerification = prefs.getBoolean(KEY_AUTO_BLOCK_FAILED_VERIFICATION, false),
+            blockWithheldNumbers = prefs.getBoolean(KEY_BLOCK_WITHHELD_NUMBERS, false),
         )
 
     fun setBlockedCallAction(action: BlockedCallAction) {
@@ -31,6 +32,10 @@ class CallHandlingSettingsRepository(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_BLOCK_FAILED_VERIFICATION, autoBlock).apply()
     }
 
+    fun setBlockWithheldNumbers(block: Boolean) {
+        prefs.edit().putBoolean(KEY_BLOCK_WITHHELD_NUMBERS, block).apply()
+    }
+
     private fun blockedCallAction(): BlockedCallAction {
         val persisted = prefs.getString(KEY_BLOCKED_CALL_ACTION, null) ?: return BlockedCallAction.REJECT
         return BlockedCallAction.entries.firstOrNull { it.name == persisted } ?: BlockedCallAction.REJECT
@@ -42,5 +47,6 @@ class CallHandlingSettingsRepository(context: Context) {
         private const val KEY_SKIP_CALL_LOG = "skip_call_log"
         private const val KEY_SKIP_NOTIFICATION = "skip_notification"
         private const val KEY_AUTO_BLOCK_FAILED_VERIFICATION = "auto_block_failed_verification"
+        private const val KEY_BLOCK_WITHHELD_NUMBERS = "block_withheld_numbers"
     }
 }

@@ -25,6 +25,7 @@ object BlockDecider {
         rawNumber: String,
         callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
         autoBlockFailedVerification: Boolean = false,
+        blockWithheldNumbers: Boolean = false,
     ): Boolean {
         val currentRules = ruleSets
         val normalized = normalize(rawNumber)
@@ -36,6 +37,8 @@ object BlockDecider {
             if (normalized in currentRules.allowedNumbers) return false
             if (normalized in currentRules.blockedNumbers) return true
         }
+
+        if (normalized.isEmpty() && blockWithheldNumbers) return true
 
         if (
             autoBlockFailedVerification &&

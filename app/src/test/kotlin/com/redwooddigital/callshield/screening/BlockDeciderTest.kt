@@ -185,4 +185,19 @@ class BlockDeciderTest {
             )
         )
     }
+
+    @Test
+    fun withheldCallerIsAllowedWhenToggleIsOff() {
+        assertFalse(BlockDecider.shouldBlock(rawNumber = "", blockWithheldNumbers = false))
+    }
+
+    @Test
+    fun withheldCallerBlocksWhenToggleIsOn() {
+        assertTrue(BlockDecider.shouldBlock(rawNumber = "", blockWithheldNumbers = true))
+    }
+
+    @Test
+    fun withheldToggleDoesNotBlockKnownNumberByItself() {
+        assertFalse(BlockDecider.shouldBlock(rawNumber = "+15559999999", blockWithheldNumbers = true))
+    }
 }

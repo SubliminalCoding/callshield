@@ -47,6 +47,7 @@ class CallShieldScreeningService : CallScreeningService() {
                 rawNumber = number.orEmpty(),
                 callerVerificationStatus = callerVerificationStatus,
                 autoBlockFailedVerification = settings.autoBlockFailedVerification,
+                blockWithheldNumbers = settings.blockWithheldNumbers,
             )
             return ScreeningResponsePolicy.flagsFor(
                 block = block,
