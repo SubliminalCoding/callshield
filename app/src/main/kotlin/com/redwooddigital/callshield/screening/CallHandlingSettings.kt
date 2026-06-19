@@ -6,6 +6,8 @@ data class CallHandlingSettings(
     val skipBlockedCallNotification: Boolean = false,
     val autoBlockFailedVerification: Boolean = false,
     val blockWithheldNumbers: Boolean = false,
+    val blockNeighborSpoofNumbers: Boolean = false,
+    val ownNumber: String = "",
 )
 
 enum class BlockedCallAction {

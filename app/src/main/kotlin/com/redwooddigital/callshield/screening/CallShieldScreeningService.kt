@@ -48,6 +48,8 @@ class CallShieldScreeningService : CallScreeningService() {
                 callerVerificationStatus = callerVerificationStatus,
                 autoBlockFailedVerification = settings.autoBlockFailedVerification,
                 blockWithheldNumbers = settings.blockWithheldNumbers,
+                blockNeighborSpoofNumbers = settings.blockNeighborSpoofNumbers,
+                ownNumber = settings.ownNumber,
             )
             return ScreeningResponsePolicy.flagsFor(
                 block = block,

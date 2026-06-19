@@ -26,6 +26,8 @@ object BlockDecider {
         callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
         autoBlockFailedVerification: Boolean = false,
         blockWithheldNumbers: Boolean = false,
+        blockNeighborSpoofNumbers: Boolean = false,
+        ownNumber: String = "",
     ): Boolean {
         val currentRules = ruleSets
         val normalized = normalize(rawNumber)
@@ -39,6 +41,13 @@ object BlockDecider {
         }
 
         if (normalized.isEmpty() && blockWithheldNumbers) return true
+
+        if (
+            blockNeighborSpoofNumbers &&
+            isNeighborSpoof(normalized, normalize(ownNumber))
+        ) {
+            return true
+        }
 
         if (
             autoBlockFailedVerification &&
@@ -64,6 +73,22 @@ object BlockDecider {
                 if (c.isDigit() || c == '+') append(c)
             }
         }
+
+    private fun isNeighborSpoof(normalizedIncoming: String, normalizedOwnNumber: String): Boolean {
+        val incomingNanp = nanpSubscriberDigits(normalizedIncoming) ?: return false
+        val ownNanp = nanpSubscriberDigits(normalizedOwnNumber) ?: return false
+        return incomingNanp != ownNanp && incomingNanp.take(6) == ownNanp.take(6)
+    }
+
+    private fun nanpSubscriberDigits(normalizedNumber: String): String? {
+        val digits = normalizedNumber.filter { it.isDigit() }
+        val subscriberDigits = if (digits.length == 11 && digits.startsWith("1")) {
+            digits.drop(1)
+        } else {
+            digits
+        }
+        return subscriberDigits.takeIf { it.length == 10 }
+    }
 }
 
 enum class CallerVerificationStatus {

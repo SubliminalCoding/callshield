@@ -76,4 +76,19 @@ class CallShieldScreeningServiceTest {
         assertTrue(flags.rejectCall)
         assertFalse(flags.silenceCall)
     }
+
+    @Test
+    fun neighborSpoofBuildsRejectingCallResponseWhenOptedIn() {
+        val flags = CallShieldScreeningService.flagsForScreenedNumber(
+            number = "+15551239999",
+            settings = CallHandlingSettings(
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+15551234567",
+            ),
+        )
+
+        assertTrue(flags.disallowCall)
+        assertTrue(flags.rejectCall)
+        assertFalse(flags.silenceCall)
+    }
 }

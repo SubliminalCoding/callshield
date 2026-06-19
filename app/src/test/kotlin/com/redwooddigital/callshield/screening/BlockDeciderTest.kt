@@ -200,4 +200,55 @@ class BlockDeciderTest {
     fun withheldToggleDoesNotBlockKnownNumberByItself() {
         assertFalse(BlockDecider.shouldBlock(rawNumber = "+15559999999", blockWithheldNumbers = true))
     }
+
+    @Test
+    fun neighborSpoofBlocksSameAreaCodeAndPrefixWhenEnabled() {
+        assertTrue(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15551239999",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+15551234567",
+            )
+        )
+    }
+
+    @Test
+    fun neighborSpoofAllowsDifferentPrefix() {
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559879999",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+15551234567",
+            )
+        )
+    }
+
+    @Test
+    fun neighborSpoofRequiresOptInAndOwnNumber() {
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15551239999",
+                blockNeighborSpoofNumbers = false,
+                ownNumber = "+15551234567",
+            )
+        )
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15551239999",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "",
+            )
+        )
+    }
+
+    @Test
+    fun neighborSpoofUsesNanpDigitsWithOptionalCountryCode() {
+        assertTrue(
+            BlockDecider.shouldBlock(
+                rawNumber = "(555) 123-9999",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+1 (555) 123-4567",
+            )
+        )
+    }
 }

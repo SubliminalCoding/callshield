@@ -51,6 +51,9 @@ class MainActivity : Activity() {
     private lateinit var callHandlingSettingsRepository: CallHandlingSettingsRepository
     private lateinit var failedVerificationCheckbox: CheckBox
     private lateinit var withheldNumberCheckbox: CheckBox
+    private lateinit var neighborSpoofCheckbox: CheckBox
+    private lateinit var ownNumberInput: EditText
+    private lateinit var spamRulesStatusView: TextView
     private lateinit var screenedCallLogRepository: ScreenedCallLogRepository
     private lateinit var screenedCallLogStatusView: TextView
     private lateinit var screenedCallLogRows: LinearLayout
@@ -146,6 +149,30 @@ class MainActivity : Activity() {
                     callHandlingSettingsRepository.setBlockWithheldNumbers(isChecked)
                 }
             }
+            neighborSpoofCheckbox = CheckBox(this@MainActivity).apply {
+                text = "Block neighbor-spoof numbers"
+                textSize = 16f
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setOnCheckedChangeListener { _, isChecked ->
+                    callHandlingSettingsRepository.setBlockNeighborSpoofNumbers(isChecked)
+                }
+            }
+            ownNumberInput = EditText(this@MainActivity).apply {
+                hint = "Your number, e.g. +15551234567"
+                inputType = InputType.TYPE_CLASS_PHONE
+                setSingleLine(true)
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setHintTextColor(getColor(R.color.callshield_text_secondary))
+            }
+            val saveSpamRulesButton = Button(this@MainActivity).apply {
+                text = "Save spam rules"
+                setOnClickListener { saveSpamRules() }
+            }
+            spamRulesStatusView = TextView(this@MainActivity).apply {
+                textSize = 15f
+                setTextColor(getColor(R.color.callshield_text_secondary))
+                setPadding(0, 8, 0, 0)
+            }
 
             val blocklistTitle = TextView(this@MainActivity).apply {
                 text = "Blocked numbers"
@@ -203,6 +230,10 @@ class MainActivity : Activity() {
             addView(spamRulesTitle)
             addView(failedVerificationCheckbox)
             addView(withheldNumberCheckbox)
+            addView(neighborSpoofCheckbox)
+            addView(ownNumberInput)
+            addView(saveSpamRulesButton)
+            addView(spamRulesStatusView)
             addView(blocklistTitle)
             addView(blockedNumberStatusView)
             addView(blockedNumberInput)
@@ -271,6 +302,26 @@ class MainActivity : Activity() {
         withheldNumberCheckbox.setOnCheckedChangeListener { _, isChecked ->
             callHandlingSettingsRepository.setBlockWithheldNumbers(isChecked)
         }
+        neighborSpoofCheckbox.setOnCheckedChangeListener(null)
+        neighborSpoofCheckbox.isChecked = settings.blockNeighborSpoofNumbers
+        neighborSpoofCheckbox.setOnCheckedChangeListener { _, isChecked ->
+            callHandlingSettingsRepository.setBlockNeighborSpoofNumbers(isChecked)
+        }
+        if (ownNumberInput.text.toString() != settings.ownNumber) {
+            ownNumberInput.setText(settings.ownNumber)
+        }
+    }
+
+    private fun saveSpamRules() {
+        val rawOwnNumber = ownNumberInput.text.toString()
+        if (rawOwnNumber.isNotBlank() && StoredNumberInput.normalizedOrNull(rawOwnNumber) == null) {
+            ownNumberInput.error = "Use E.164 format, e.g. +15551234567"
+            return
+        }
+
+        ownNumberInput.error = null
+        callHandlingSettingsRepository.setOwnNumber(rawOwnNumber)
+        spamRulesStatusView.text = "Spam rules saved."
     }
 
     private fun refreshBlockedNumbers() {
