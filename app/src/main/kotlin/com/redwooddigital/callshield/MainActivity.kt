@@ -2,6 +2,7 @@ package com.redwooddigital.callshield
 
 import android.app.Activity
 import android.app.role.RoleManager
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -85,9 +86,12 @@ class MainActivity : Activity() {
 
             titleView = TextView(this@MainActivity).apply {
                 textSize = 24f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.callshield_text_primary))
             }
             bodyView = TextView(this@MainActivity).apply {
                 textSize = 16f
+                setTextColor(getColor(R.color.callshield_text_primary))
                 setPadding(0, 24, 0, 24)
             }
             requestRoleButton = Button(this@MainActivity).apply {
@@ -95,22 +99,28 @@ class MainActivity : Activity() {
             }
             profileGuidanceView = TextView(this@MainActivity).apply {
                 textSize = 15f
+                setTextColor(getColor(R.color.callshield_text_secondary))
                 setPadding(0, 32, 0, 0)
             }
 
             val blocklistTitle = TextView(this@MainActivity).apply {
                 text = "Blocked numbers"
                 textSize = 22f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.callshield_text_primary))
                 setPadding(0, 56, 0, 12)
             }
             blockedNumberStatusView = TextView(this@MainActivity).apply {
                 textSize = 15f
+                setTextColor(getColor(R.color.callshield_text_secondary))
                 setPadding(0, 0, 0, 16)
             }
             blockedNumberInput = EditText(this@MainActivity).apply {
                 hint = "+15551234567"
                 inputType = InputType.TYPE_CLASS_PHONE
                 setSingleLine(true)
+                setTextColor(getColor(R.color.callshield_text_primary))
+                setHintTextColor(getColor(R.color.callshield_text_secondary))
             }
             blockedNumberActionButton = Button(this@MainActivity).apply {
                 text = "Add"
@@ -137,7 +147,10 @@ class MainActivity : Activity() {
             addView(blockedNumberCancelButton)
             addView(blockedNumberRows)
         }
-        return ScrollView(this).apply { addView(content) }
+        return ScrollView(this).apply {
+            setBackgroundColor(getColor(R.color.callshield_surface))
+            addView(content)
+        }
     }
 
     private fun refreshRoleState() {
@@ -234,6 +247,7 @@ class MainActivity : Activity() {
             val numberLabel = TextView(this@MainActivity).apply {
                 text = entry.displayNumber.ifBlank { entry.normalizedNumber }
                 textSize = 16f
+                setTextColor(getColor(R.color.callshield_text_primary))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val editButton = Button(this@MainActivity).apply {
