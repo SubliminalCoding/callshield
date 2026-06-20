@@ -23,6 +23,11 @@ import androidx.compose.ui.unit.dp
 /**
  * Warm, helpful empty state — never a blank screen. A friendly icon medallion, a
  * bold reassuring headline, a short explanation, and an optional inline action.
+ *
+ * Pass [illustration] to render an on-brand Canvas illustration (see
+ * [ShieldCheckIllustration] et al.) in place of the flat icon medallion. When
+ * omitted it falls back to the [icon] medallion so existing call sites are
+ * unchanged.
  */
 @Composable
 fun EmptyState(
@@ -30,6 +35,7 @@ fun EmptyState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
+    illustration: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -40,23 +46,27 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(72.dp),
-            tonalElevation = 2.dp,
-            shadowElevation = 2.dp,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+        if (illustration != null) {
+            illustration()
+        } else {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(72.dp),
+                tonalElevation = 2.dp,
+                shadowElevation = 2.dp,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(36.dp),
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(20.dp))

@@ -45,6 +45,7 @@ import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.components.EmptyBlocklistIllustration
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
 import com.redwooddigital.callshield.ui.components.NumberRow
@@ -143,6 +144,7 @@ fun BlocklistScreen(
                         icon = Icons.Filled.Clear,
                         title = "No blocked numbers yet",
                         message = "Add a number above and CallShield will stop its calls before they ring.",
+                        illustration = { EmptyBlocklistIllustration() },
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

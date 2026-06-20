@@ -31,6 +31,7 @@ import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.components.EmptyCallLogIllustration
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
@@ -83,6 +84,7 @@ fun CallLogScreen(
                         icon = Icons.Filled.Phone,
                         title = "No calls handled yet",
                         message = "When CallShield checks an incoming call, it will appear here.",
+                        illustration = { EmptyCallLogIllustration() },
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

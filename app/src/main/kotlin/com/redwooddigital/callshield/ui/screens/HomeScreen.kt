@@ -44,6 +44,7 @@ import com.redwooddigital.callshield.ui.components.BlockedCallsChart
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.components.ShieldCheckIllustration
 import com.redwooddigital.callshield.ui.components.StatusHero
 import kotlinx.coroutines.delay
 
@@ -140,6 +141,7 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
                 icon = Icons.Filled.Phone,
                 title = "No blocked calls yet",
                 message = "When CallShield stops a caller, your protection stats will build here.",
+                illustration = { ShieldCheckIllustration() },
             )
             return@SectionCard
         }
