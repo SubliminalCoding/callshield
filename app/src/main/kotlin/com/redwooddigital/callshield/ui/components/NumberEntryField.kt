@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,14 +16,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
+import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
 
 /**
- * A labelled phone/prefix entry with inline E.164 validation and a submit button.
- * Polished friendly entry (auto-format, paste, contact picker) arrives in the
- * dedicated blocklist bead; this is the foundation-rough but fully-working seam.
+ * A labelled phone/prefix entry with friendly display formatting, optional paste
+ * and contact-pick assists, inline validation, and a submit button.
  *
  * [initialValue]/[resetKey]: when [resetKey] changes the field re-seeds from
  * [initialValue] (used to prefill when editing an existing entry).
@@ -37,15 +40,20 @@ fun NumberEntryField(
     resetKey: Any? = null,
     secondaryButtonText: String? = null,
     onSecondary: (() -> Unit)? = null,
+    allowPaste: Boolean = false,
+    onPickContact: (() -> Unit)? = null,
 ) {
-    var text by remember(resetKey) { mutableStateOf(initialValue) }
+    var text by remember(resetKey) {
+        mutableStateOf(PhoneNumberEntryFormatter.formatForEditing(initialValue))
+    }
     var error by remember(resetKey) { mutableStateOf<String?>(null) }
+    val clipboardManager = LocalClipboardManager.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = text,
             onValueChange = {
-                text = it
+                text = PhoneNumberEntryFormatter.formatForEditing(it)
                 error = null
             },
             label = { Text(label) },
@@ -57,6 +65,36 @@ fun NumberEntryField(
             shape = androidx.compose.material3.MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (allowPaste || onPickContact != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (allowPaste) {
+                    SecondaryButton(
+                        text = "Paste",
+                        onClick = {
+                            val pasted = clipboardManager.getText()?.text.orEmpty()
+                            if (pasted.isBlank()) {
+                                error = "Nothing copied yet."
+                            } else {
+                                text = PhoneNumberEntryFormatter.formatForEditing(pasted)
+                                error = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (onPickContact != null) {
+                    SecondaryButton(
+                        text = "Choose contact",
+                        onClick = onPickContact,
+                        icon = Icons.Filled.Phone,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -64,9 +102,9 @@ fun NumberEntryField(
             PrimaryButton(
                 text = buttonText,
                 onClick = {
-                    val raw = text.trim()
+                    val raw = PhoneNumberEntryFormatter.valueForSubmit(text)
                     if (StoredNumberInput.normalizedOrNull(raw) == null) {
-                        error = "Enter a phone number like +1 555 123 4567"
+                        error = "Enter a phone number like (555) 123-4567, or add a country code."
                         return@PrimaryButton
                     }
                     error = null

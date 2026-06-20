@@ -16,6 +16,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -48,16 +49,23 @@ private enum class Destination(val label: String, val icon: ImageVector) {
 fun CallShieldApp(
     state: CallShieldUiState,
     actions: CallShieldActions,
-    message: String?,
+    message: CallShieldMessage?,
     onMessageShown: () -> Unit,
 ) {
     CallShieldTheme {
         var current by rememberSaveable { mutableStateOf(Destination.HOME) }
         val snackbarHostState = remember { SnackbarHostState() }
 
-        LaunchedEffect(message) {
+        LaunchedEffect(message?.id) {
             if (message != null) {
-                snackbarHostState.showSnackbar(message)
+                val result = snackbarHostState.showSnackbar(
+                    message = message.text,
+                    actionLabel = message.actionLabel,
+                    withDismissAction = message.actionLabel != null,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    message.onAction?.invoke()
+                }
                 onMessageShown()
             }
         }

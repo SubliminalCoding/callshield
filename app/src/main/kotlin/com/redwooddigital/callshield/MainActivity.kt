@@ -1,7 +1,11 @@
 package com.redwooddigital.callshield
 
+import android.app.Activity
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -18,7 +22,9 @@ import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldApp
+import com.redwooddigital.callshield.ui.CallShieldMessage
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
 import java.util.concurrent.Executors
 
 /**
@@ -44,7 +50,8 @@ class MainActivity : ComponentActivity() {
     private var editingBlockedNumber: StoredNumberEntry? = null
 
     private var uiState by mutableStateOf(initialState())
-    private var message by mutableStateOf<String?>(null)
+    private var nextMessageId = 0L
+    private var message by mutableStateOf<CallShieldMessage?>(null)
 
     private lateinit var actions: CallShieldActions
 
@@ -88,12 +95,19 @@ class MainActivity : ComponentActivity() {
         if (requestCode == REQUEST_SCREENING_ROLE) {
             roleRequestDenied = !isScreeningRoleHeld()
             refresh()
+        } else if (requestCode == REQUEST_PICK_BLOCKED_CONTACT) {
+            if (resultCode == Activity.RESULT_OK) {
+                handlePickedBlockedContact(data)
+            } else {
+                showMessage("No contact selected.")
+            }
         }
     }
 
     private fun buildActions(): CallShieldActions = CallShieldActions(
         onRequestRole = ::requestScreeningRole,
         onSubmitBlockedNumber = ::submitBlockedNumber,
+        onPickBlockedContact = ::pickBlockedContact,
         onStartEditBlocked = { entry ->
             editingBlockedNumber = entry
             refresh()
@@ -117,7 +131,7 @@ class MainActivity : ComponentActivity() {
         },
         onSaveOwnNumber = { raw ->
             callHandlingSettingsRepository.setOwnNumber(raw)
-            message = if (raw.isBlank()) "Your number cleared." else "Your number saved."
+            showMessage(if (raw.isBlank()) "Your number cleared." else "Your number saved.")
             refresh()
         },
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
@@ -210,11 +224,11 @@ class MainActivity : ComponentActivity() {
             val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
             runOnUiThread {
                 editingBlockedNumber = null
-                message = if (saved) {
+                showMessage(if (saved) {
                     if (entryBeingEdited != null) "Blocked number updated." else "Blocked number added."
                 } else {
-                    "Enter a phone number like +1 555 123 4567."
-                }
+                    "Enter a phone number like (555) 123-4567, or add a country code."
+                })
                 refresh()
             }
         }
@@ -227,10 +241,59 @@ class MainActivity : ComponentActivity() {
                 if (editingBlockedNumber?.normalizedNumber == entry.normalizedNumber) {
                     editingBlockedNumber = null
                 }
-                message = "Blocked number removed."
+                showMessage(
+                    text = "Blocked number removed.",
+                    actionLabel = "Undo",
+                    onAction = { restoreBlockedNumber(entry) },
+                )
                 refresh()
             }
         }
+    }
+
+    private fun restoreBlockedNumber(entry: StoredNumberEntry) {
+        val rawNumber = entry.displayNumber.ifBlank { entry.normalizedNumber }
+        databaseExecutor.execute {
+            val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
+            runOnUiThread {
+                showMessage(if (saved) "Blocked number restored." else "Could not restore that number.")
+                refresh()
+            }
+        }
+    }
+
+    private fun pickBlockedContact() {
+        val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+        try {
+            startActivityForResult(intent, REQUEST_PICK_BLOCKED_CONTACT)
+        } catch (_: ActivityNotFoundException) {
+            showMessage("No contacts app is available. You can paste or type the number instead.")
+        }
+    }
+
+    private fun handlePickedBlockedContact(data: Intent?) {
+        val contactUri = data?.data
+        if (contactUri == null) {
+            showMessage("No contact selected.")
+            return
+        }
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
+        val pickedNumber = runCatching {
+            contentResolver.query(contactUri, projection, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                if (numberIndex < 0) return@use null
+                cursor.getString(numberIndex)
+            }
+        }.getOrNull()
+
+        if (pickedNumber.isNullOrBlank()) {
+            showMessage("No number found for that contact. You can paste or type it instead.")
+            return
+        }
+        submitBlockedNumber(PhoneNumberEntryFormatter.valueForSubmit(pickedNumber))
     }
 
     private fun addPrefix(rawPrefix: String, allow: Boolean) {
@@ -241,11 +304,11 @@ class MainActivity : ComponentActivity() {
                 storedNumberRepository.upsertBlockedPrefix(rawPrefix)
             }
             runOnUiThread {
-                message = when {
+                showMessage(when {
                     !saved -> "Enter a prefix like +44 or +1 555."
                     allow -> "Allowed prefix saved."
                     else -> "Blocked prefix saved."
-                }
+                })
                 refresh()
             }
         }
@@ -260,14 +323,28 @@ class MainActivity : ComponentActivity() {
                     storedNumberRepository.deleteBlockedPrefix(entry.displayNumber.ifBlank { entry.normalizedNumber })
             }
             runOnUiThread {
-                message = "Prefix removed."
+                showMessage("Prefix removed.")
                 refresh()
             }
         }
     }
 
+    private fun showMessage(
+        text: String,
+        actionLabel: String? = null,
+        onAction: (() -> Unit)? = null,
+    ) {
+        message = CallShieldMessage(
+            id = ++nextMessageId,
+            text = text,
+            actionLabel = actionLabel,
+            onAction = onAction,
+        )
+    }
+
     companion object {
         private const val REQUEST_SCREENING_ROLE = 1
+        private const val REQUEST_PICK_BLOCKED_CONTACT = 2
 
         private val BLOCKED_DECISIONS = setOf(
             ScreenedCallLogPolicy.DECISION_REJECTED,

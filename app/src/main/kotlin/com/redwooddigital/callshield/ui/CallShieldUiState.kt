@@ -22,6 +22,13 @@ data class CallShieldUiState(
     val editingNumber: StoredNumberEntry? = null,
 )
 
+data class CallShieldMessage(
+    val id: Long,
+    val text: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null,
+)
+
 /**
  * The actions the UI can invoke. Each performs its work (DB write / role request)
  * and the Activity pushes a fresh [CallShieldUiState] back when it completes.
@@ -29,6 +36,7 @@ data class CallShieldUiState(
 class CallShieldActions(
     val onRequestRole: () -> Unit,
     val onSubmitBlockedNumber: (String) -> Unit,
+    val onPickBlockedContact: () -> Unit,
     val onStartEditBlocked: (StoredNumberEntry) -> Unit,
     val onCancelEdit: () -> Unit,
     val onRemoveBlocked: (StoredNumberEntry) -> Unit,
