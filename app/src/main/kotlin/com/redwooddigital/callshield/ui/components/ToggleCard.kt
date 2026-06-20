@@ -1,6 +1,8 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,12 +49,26 @@ fun ToggleCard(
         },
         label = "toggleCardContainer",
     )
+    val shadowElevation by animateDpAsState(
+        targetValue = if (checked) 4.dp else 1.dp,
+        label = "toggleCardShadow",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        label = "toggleCardBorder",
+    )
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = containerColor,
         tonalElevation = if (checked) 2.dp else 1.dp,
+        shadowElevation = shadowElevation,
+        border = BorderStroke(1.dp, borderColor),
     ) {
         Row(
             modifier = Modifier
