@@ -1,7 +1,10 @@
 package com.redwooddigital.callshield.data
 
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
-import java.util.concurrent.TimeUnit
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.max
 
 data class BlockedCallStats(
@@ -16,38 +19,38 @@ data class BlockedCallStats(
             ScreenedCallLogPolicy.DECISION_REJECTED,
             ScreenedCallLogPolicy.DECISION_SILENCED,
         )
-        private val dayMillis = TimeUnit.DAYS.toMillis(1)
-        private val weekMillis = TimeUnit.DAYS.toMillis(7)
-        private val monthMillis = TimeUnit.DAYS.toMillis(30)
 
         fun from(
             entries: List<ScreenedCallLogEntry>,
             nowEpochMillis: Long,
+            zoneId: ZoneId = ZoneOffset.UTC,
             topLimit: Int = 3,
             dayCount: Int = 7,
         ): BlockedCallStats {
             val blocked = entries.filter { it.decision in blockedDecisions }
             val boundedDayCount = max(1, dayCount)
-            val todayStart = startOfUtcDay(nowEpochMillis)
-            val oldestStart = todayStart - ((boundedDayCount - 1) * dayMillis)
-            val dayBuckets = (0 until boundedDayCount).associate { offset ->
-                val start = oldestStart + (offset * dayMillis)
-                start to 0
-            }.toMutableMap()
+            val today = localDate(nowEpochMillis, zoneId)
+            val weekStart = today.minusDays(6)
+            val monthStart = today.minusDays(29)
+            val bucketDates = (0 until boundedDayCount).map { offset ->
+                today.minusDays((boundedDayCount - 1 - offset).toLong())
+            }
+            val dayBuckets = bucketDates.associateWith { 0 }.toMutableMap()
 
             blocked.forEach { entry ->
-                val dayStart = startOfUtcDay(entry.screenedAtEpochMillis)
-                if (dayStart in oldestStart..todayStart) {
-                    dayBuckets[dayStart] = dayBuckets.getValue(dayStart) + 1
-                }
+                val date = localDate(entry.screenedAtEpochMillis, zoneId)
+                dayBuckets[date]?.let { dayBuckets[date] = it + 1 }
             }
 
             return BlockedCallStats(
                 totalBlocked = blocked.size,
-                blockedThisWeek = blocked.count { it.screenedAtEpochMillis >= nowEpochMillis - weekMillis },
-                blockedThisMonth = blocked.count { it.screenedAtEpochMillis >= nowEpochMillis - monthMillis },
-                recentDays = dayBuckets.map { (start, count) ->
-                    BlockedCallDay(dayStartEpochMillis = start, blockedCount = count)
+                blockedThisWeek = blocked.count { it.isWithinLocalDayWindow(weekStart, today, zoneId) },
+                blockedThisMonth = blocked.count { it.isWithinLocalDayWindow(monthStart, today, zoneId) },
+                recentDays = dayBuckets.map { (date, count) ->
+                    BlockedCallDay(
+                        dayStartEpochMillis = date.atStartOfDay(zoneId).toInstant().toEpochMilli(),
+                        blockedCount = count,
+                    )
                 },
                 topOffenders = blocked
                     .mapNotNull { entry ->
@@ -66,8 +69,17 @@ data class BlockedCallStats(
             )
         }
 
-        private fun startOfUtcDay(epochMillis: Long): Long =
-            Math.floorDiv(epochMillis, dayMillis) * dayMillis
+        private fun localDate(epochMillis: Long, zoneId: ZoneId): LocalDate =
+            Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
+
+        private fun ScreenedCallLogEntry.isWithinLocalDayWindow(
+            start: LocalDate,
+            end: LocalDate,
+            zoneId: ZoneId,
+        ): Boolean {
+            val date = localDate(screenedAtEpochMillis, zoneId)
+            return !date.isBefore(start) && !date.isAfter(end)
+        }
     }
 }
 

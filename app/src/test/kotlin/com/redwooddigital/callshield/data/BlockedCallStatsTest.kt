@@ -3,6 +3,9 @@ package com.redwooddigital.callshield.data
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 
 class BlockedCallStatsTest {
@@ -85,6 +88,44 @@ class BlockedCallStatsTest {
         )
 
         assertEquals(listOf(BlockedCaller("+15550000001", 2)), stats.topOffenders)
+    }
+
+    @Test
+    fun bucketsByLocalCalendarDayNotUtc() {
+        // Regression for callshield-snf. Zone UTC-8: a call at 23:00 local on
+        // Jun 19 is 07:00 UTC on Jun 20. UTC bucketing would file it under "today"
+        // (Jun 20); local-day bucketing must file it under Jun 19.
+        val zone = ZoneOffset.ofHours(-8)
+        val entryAt = LocalDateTime.of(2026, 6, 19, 23, 0).toInstant(zone).toEpochMilli()
+        val nowAt = LocalDateTime.of(2026, 6, 20, 12, 0).toInstant(zone).toEpochMilli()
+
+        val stats = BlockedCallStats.from(
+            entries = listOf(entry(at = entryAt)),
+            nowEpochMillis = nowAt,
+            zoneId = zone,
+            dayCount = 2,
+        )
+
+        // [Jun 19, Jun 20] -> the evening call belongs to Jun 19, not today.
+        assertEquals(listOf(1, 0), stats.recentDays.map { it.blockedCount })
+    }
+
+    @Test
+    fun weekCountUsesSameLocalDayWindowAsSevenRecentBuckets() {
+        val zone = ZoneId.of("America/Los_Angeles")
+        val nowAt = LocalDateTime.of(2026, 6, 20, 12, 0).atZone(zone).toInstant().toEpochMilli()
+        val firstIncludedDay = LocalDateTime.of(2026, 6, 14, 1, 0).atZone(zone).toInstant().toEpochMilli()
+        val previousDay = LocalDateTime.of(2026, 6, 13, 23, 0).atZone(zone).toInstant().toEpochMilli()
+
+        val stats = BlockedCallStats.from(
+            entries = listOf(entry(at = firstIncludedDay), entry(at = previousDay)),
+            nowEpochMillis = nowAt,
+            zoneId = zone,
+            dayCount = 7,
+        )
+
+        assertEquals(1, stats.blockedThisWeek)
+        assertEquals(1, stats.recentDays.sumOf { it.blockedCount })
     }
 
     private fun entry(
