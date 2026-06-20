@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import com.redwooddigital.callshield.ui.screens.BlocklistScreen
 import com.redwooddigital.callshield.ui.screens.CallLogScreen
+import com.redwooddigital.callshield.ui.screens.DiagnosticsScreen
 import com.redwooddigital.callshield.ui.screens.HomeScreen
 import com.redwooddigital.callshield.ui.screens.OnboardingScreen
 import com.redwooddigital.callshield.ui.screens.SetupScreen
@@ -50,6 +52,7 @@ private enum class Destination(val label: String, val icon: ImageVector) {
     BLOCKLIST("Blocklist", Icons.Filled.Clear),
     SPAM("Spam", Icons.Filled.Warning),
     CALL_LOG("Call log", Icons.Filled.Phone),
+    DIAGNOSTICS("Check", Icons.Filled.Info),
     SETUP("Setup", Icons.Filled.Settings),
 }
 
@@ -158,6 +161,7 @@ fun CallShieldApp(
                     Destination.BLOCKLIST -> BlocklistScreen(state, actions, contentModifier)
                     Destination.SPAM -> SpamScreen(state, actions, contentModifier)
                     Destination.CALL_LOG -> CallLogScreen(state, actions, contentModifier)
+                    Destination.DIAGNOSTICS -> DiagnosticsScreen(state, actions, contentModifier)
                     Destination.SETUP -> SetupScreen(state, actions, contentModifier)
                 }
             }

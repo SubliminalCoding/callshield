@@ -16,15 +16,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 import com.redwooddigital.callshield.data.CallShieldDatabase
+import com.redwooddigital.callshield.data.CommunityBlocklistStore
+import com.redwooddigital.callshield.data.ContactNumberSource
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.ScreenedCallLogRepository
+import com.redwooddigital.callshield.data.ScreeningModeSettings
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.data.StoredNumberRepository
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
 import com.redwooddigital.callshield.role.ScreeningRoleUi
+import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
+import com.redwooddigital.callshield.ui.DiagnosticsUiState
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldApp
 import com.redwooddigital.callshield.ui.CallShieldMessage
@@ -150,6 +155,8 @@ class MainActivity : ComponentActivity() {
             if (checked) maybeRequestNotificationsPermission()
             refresh()
         },
+        onRequestContactsForScreening = ::requestContactsForScreening,
+        onRequestNotificationsPermission = ::requestNotificationsPermission,
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
         onAddAllowedPrefix = { raw -> addPrefix(raw, allow = true) },
         onRemovePrefix = ::removePrefix,
@@ -189,6 +196,10 @@ class MainActivity : ComponentActivity() {
         val (roleUi, held) = currentRoleUi()
         val settings = callHandlingSettingsRepository.currentSettings()
         val editing = editingBlockedNumber
+        val contactsGranted = isPermissionGranted(Manifest.permission.READ_CONTACTS)
+        val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
+        val appContext = applicationContext
         databaseExecutor.execute {
             val blocked = storedNumberRepository.blockedEntries()
             val allowed = storedNumberRepository.allowedEntries()
@@ -196,6 +207,20 @@ class MainActivity : ComponentActivity() {
             val allowedPrefixes = storedNumberRepository.allowedPrefixEntries()
             val log = screenedCallLogRepository.recentEntries(limit = 200)
             val blockedCount = log.count { it.decision in BLOCKED_DECISIONS }
+            val baseRuleSets = storedNumberRepository.currentRuleSets()
+            val contactsOnly = ScreeningModeSettings(appContext).isContactsOnlyMode()
+            val contacts =
+                if (contactsOnly && contactsGranted) ContactNumberSource(appContext).normalizedContactNumbers() else emptySet()
+            val community = CommunityBlocklistStore(appContext).currentNumbers()
+            val diagnosticRuleSets = baseRuleSets.copy(
+                blockedNumbers = baseRuleSets.blockedNumbers + community,
+                contactsOnlyMode = contactsOnly,
+                contactNumbers = contacts,
+            ).normalized()
+            val totalStoredRuleCount = diagnosticRuleSets.blockedNumbers.size +
+                diagnosticRuleSets.allowedNumbers.size +
+                diagnosticRuleSets.blockedPrefixes.size +
+                diagnosticRuleSets.allowedPrefixes.size
             runOnUiThread {
                 uiState = CallShieldUiState(
                     role = roleUi,
@@ -210,6 +235,14 @@ class MainActivity : ComponentActivity() {
                     blockedCount = blockedCount,
                     editingNumber = editing,
                     showOnboarding = shouldShowOnboarding(),
+                    diagnostics = DiagnosticsUiState(
+                        readContactsGranted = contactsGranted,
+                        postNotificationsGranted = notificationsGranted,
+                        blocklistCountLoaded = true,
+                        totalStoredRuleCount = totalStoredRuleCount,
+                        ruleSummary = BlockDecider.debugRuleSummary(),
+                        ruleSets = diagnosticRuleSets,
+                    ),
                 )
             }
         }
@@ -224,14 +257,19 @@ class MainActivity : ComponentActivity() {
      * empty contacts list — we never read contacts for the blocklist itself.
      */
     private fun maybeRequestContactsForScreening() {
-        val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestPermissions(
-                arrayOf(Manifest.permission.READ_CONTACTS),
-                REQUEST_CONTACTS_FOR_SCREENING,
-            )
+        if (!isPermissionGranted(Manifest.permission.READ_CONTACTS)) requestContactsForScreening()
+    }
+
+    private fun requestContactsForScreening() {
+        if (isPermissionGranted(Manifest.permission.READ_CONTACTS)) {
+            showMessage("Contacts permission is already granted.")
+            refresh()
+            return
         }
+        requestPermissions(
+            arrayOf(Manifest.permission.READ_CONTACTS),
+            REQUEST_CONTACTS_FOR_SCREENING,
+        )
     }
 
     /**
@@ -242,14 +280,28 @@ class MainActivity : ComponentActivity() {
     private fun maybeRequestNotificationsPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (!callHandlingSettingsRepository.currentSettings().blockedCallAlertsEnabled) return
-        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestPermissions(
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                REQUEST_POST_NOTIFICATIONS,
-            )
+        if (!isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)) requestNotificationsPermission()
+    }
+
+    private fun requestNotificationsPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            showMessage("Blocked-call alerts are available on this Android version.")
+            refresh()
+            return
         }
+        if (isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)) {
+            showMessage("Notification permission is already granted.")
+            refresh()
+            return
+        }
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_POST_NOTIFICATIONS,
+        )
+    }
+
+    private fun isPermissionGranted(permission: String): Boolean {
+        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     }
 
     override fun onRequestPermissionsResult(

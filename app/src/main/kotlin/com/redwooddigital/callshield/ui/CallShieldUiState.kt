@@ -4,6 +4,7 @@ import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.CallHandlingSettings
+import com.redwooddigital.callshield.screening.ScreeningRuleSets
 
 /**
  * Immutable snapshot of everything the Compose UI renders. The Activity owns the
@@ -23,6 +24,16 @@ data class CallShieldUiState(
     val blockedCount: Int = 0,
     val editingNumber: StoredNumberEntry? = null,
     val showOnboarding: Boolean = false,
+    val diagnostics: DiagnosticsUiState = DiagnosticsUiState(),
+)
+
+data class DiagnosticsUiState(
+    val readContactsGranted: Boolean = false,
+    val postNotificationsGranted: Boolean = true,
+    val blocklistCountLoaded: Boolean = false,
+    val totalStoredRuleCount: Int = 0,
+    val ruleSummary: String = "Loading rules...",
+    val ruleSets: ScreeningRuleSets = ScreeningRuleSets.EMPTY,
 )
 
 data class CallShieldMessage(
@@ -51,6 +62,8 @@ class CallShieldActions(
     val onToggleNeighborSpoof: (Boolean) -> Unit,
     val onSaveOwnNumber: (String) -> Unit,
     val onToggleBlockedCallAlerts: (Boolean) -> Unit,
+    val onRequestContactsForScreening: () -> Unit,
+    val onRequestNotificationsPermission: () -> Unit,
     val onAddBlockedPrefix: (String) -> Unit,
     val onAddAllowedPrefix: (String) -> Unit,
     val onRemovePrefix: (StoredNumberEntry) -> Unit,

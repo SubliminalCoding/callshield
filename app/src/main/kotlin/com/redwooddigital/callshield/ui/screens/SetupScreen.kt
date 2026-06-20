@@ -44,5 +44,7 @@ fun SetupScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        DiagnosticsSection(state = state, actions = actions)
     }
 }

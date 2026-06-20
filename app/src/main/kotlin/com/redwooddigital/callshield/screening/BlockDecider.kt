@@ -45,8 +45,27 @@ object BlockDecider {
         blockWithheldNumbers: Boolean = false,
         blockNeighborSpoofNumbers: Boolean = false,
         ownNumber: String = "",
+    ): BlockDecision =
+        decide(
+            rawNumber = rawNumber,
+            ruleSets = ruleSets,
+            callerVerificationStatus = callerVerificationStatus,
+            autoBlockFailedVerification = autoBlockFailedVerification,
+            blockWithheldNumbers = blockWithheldNumbers,
+            blockNeighborSpoofNumbers = blockNeighborSpoofNumbers,
+            ownNumber = ownNumber,
+        )
+
+    fun decide(
+        rawNumber: String,
+        ruleSets: ScreeningRuleSets,
+        callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+        autoBlockFailedVerification: Boolean = false,
+        blockWithheldNumbers: Boolean = false,
+        blockNeighborSpoofNumbers: Boolean = false,
+        ownNumber: String = "",
     ): BlockDecision {
-        val currentRules = ruleSets
+        val currentRules = ruleSets.normalized()
         val normalized = normalize(rawNumber)
 
         // Explicit user choices always win, in this precedence:
