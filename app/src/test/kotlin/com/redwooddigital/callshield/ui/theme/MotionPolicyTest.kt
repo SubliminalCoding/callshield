@@ -27,4 +27,27 @@ class MotionPolicyTest {
         assertEquals(1f, CallShieldMotionPolicy.pressedScale(true, true, false), 0.0001f)
         assertEquals(1f, CallShieldMotionPolicy.pressedScale(true, false, true), 0.0001f)
     }
+
+    @Test
+    fun heroCountStartsAtZeroOnlyWhenMotionIsEnabled() {
+        assertEquals(0, CallShieldHeroMotionPolicy.countStartValue(12, animationsEnabled = true))
+        assertEquals(12, CallShieldHeroMotionPolicy.countStartValue(12, animationsEnabled = false))
+        assertEquals(0, CallShieldHeroMotionPolicy.countStartValue(0, animationsEnabled = true))
+        assertEquals(0, CallShieldHeroMotionPolicy.countTargetValue(-4))
+    }
+
+    @Test
+    fun heroShieldBreathesOnlyWhenProtectedAndMotionIsEnabled() {
+        assertTrue(CallShieldHeroMotionPolicy.shouldBreathe(isProtected = true, animationsEnabled = true))
+        assertFalse(CallShieldHeroMotionPolicy.shouldBreathe(isProtected = true, animationsEnabled = false))
+        assertFalse(CallShieldHeroMotionPolicy.shouldBreathe(isProtected = false, animationsEnabled = true))
+
+        assertEquals(0.25f, CallShieldHeroMotionPolicy.glowAlpha(true, true, 0.5f), 0.0001f)
+        assertEquals(0.24f, CallShieldHeroMotionPolicy.glowAlpha(true, false, 0.5f), 0.0001f)
+        assertEquals(0.10f, CallShieldHeroMotionPolicy.glowAlpha(false, true, 0.5f), 0.0001f)
+        assertEquals(1.0175f, CallShieldHeroMotionPolicy.shieldScale(true, true, 0.5f), 0.0001f)
+        assertEquals(1f, CallShieldHeroMotionPolicy.shieldScale(false, true, 0.5f), 0.0001f)
+        assertEquals(0.92f, CallShieldHeroMotionPolicy.shieldAlpha(true), 0.0001f)
+        assertEquals(0.37f, CallShieldHeroMotionPolicy.shieldAlpha(false), 0.0001f)
+    }
 }

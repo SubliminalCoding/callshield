@@ -18,3 +18,31 @@ object CallShieldMotionPolicy {
     fun pressedScale(pressed: Boolean, enabled: Boolean, animationsEnabled: Boolean): Float =
         if (pressed && enabled && animationsEnabled) 0.985f else 1f
 }
+
+/** Pure policy helpers for the living home hero. */
+object CallShieldHeroMotionPolicy {
+    fun countTargetValue(blockedCount: Int): Int =
+        blockedCount.coerceAtLeast(0)
+
+    fun countStartValue(blockedCount: Int, animationsEnabled: Boolean): Int {
+        val target = countTargetValue(blockedCount)
+        return if (animationsEnabled && target > 0) 0 else target
+    }
+
+    fun glowAlpha(isProtected: Boolean, animationsEnabled: Boolean, pulse: Float): Float {
+        if (!isProtected) return 0.10f
+        if (!animationsEnabled) return 0.24f
+        return 0.20f + 0.10f * pulse.coerceIn(0f, 1f)
+    }
+
+    fun shieldScale(isProtected: Boolean, animationsEnabled: Boolean, pulse: Float): Float {
+        if (!isProtected || !animationsEnabled) return 1f
+        return 1f + 0.035f * pulse.coerceIn(0f, 1f)
+    }
+
+    fun shieldAlpha(isProtected: Boolean): Float =
+        if (isProtected) 0.92f else 0.37f
+
+    fun shouldBreathe(isProtected: Boolean, animationsEnabled: Boolean): Boolean =
+        isProtected && animationsEnabled
+}
