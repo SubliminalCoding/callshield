@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +32,7 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         StatusHero(
@@ -75,21 +76,20 @@ fun HomeScreen(
             title = "At a glance",
             icon = Icons.AutoMirrored.Filled.List,
         ) {
-            StatRow(
-                icon = Icons.Filled.Clear,
-                label = "Blocked numbers",
-                value = state.blockedEntries.size.toString(),
+            val stats = listOf(
+                Triple(Icons.Filled.Clear, "Blocked numbers", state.blockedEntries.size.toString()),
+                Triple(Icons.Filled.Warning, "Spam protections on", activeSpamRuleCount(state).toString()),
+                Triple(Icons.AutoMirrored.Filled.List, "Calls handled", state.screenedCalls.size.toString()),
             )
-            StatRow(
-                icon = Icons.Filled.Warning,
-                label = "Spam protections on",
-                value = activeSpamRuleCount(state).toString(),
-            )
-            StatRow(
-                icon = Icons.AutoMirrored.Filled.List,
-                label = "Calls handled",
-                value = state.screenedCalls.size.toString(),
-            )
+            stats.forEachIndexed { index, (icon, label, value) ->
+                StatRow(icon = icon, label = label, value = value)
+                if (index < stats.lastIndex) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(start = 36.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -102,7 +102,8 @@ private fun StatRow(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier
-            .padding(vertical = 8.dp),
+            .androidx.compose.foundation.layout.heightIn(min = 48.dp)
+            .padding(vertical = 10.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(
