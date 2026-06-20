@@ -82,6 +82,17 @@ fun DiagnosticsScreen(
                     onAction = actions.onRequestNotificationsPermission,
                 )
                 DiagnosticStatusRow(
+                    title = "Battery optimization",
+                    detail = if (state.diagnostics.batteryOptimizationExempt) {
+                        "Android is not restricting CallShield in the background."
+                    } else {
+                        "Allow an exemption so Android is less likely to stop the screener between calls."
+                    },
+                    healthy = state.diagnostics.batteryOptimizationExempt,
+                    actionText = if (state.diagnostics.shouldPromptBatteryOptimization) "Allow" else null,
+                    onAction = actions.onRequestBatteryOptimizationExemption,
+                )
+                DiagnosticStatusRow(
                     title = "Rules loaded",
                     detail = "${state.diagnostics.totalStoredRuleCount} local rule${if (state.diagnostics.totalStoredRuleCount == 1) "" else "s"} available for checks.",
                     healthy = state.diagnostics.blocklistCountLoaded,

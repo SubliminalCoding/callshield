@@ -34,6 +34,8 @@ data class DiagnosticsUiState(
     val totalStoredRuleCount: Int = 0,
     val ruleSummary: String = "Loading rules...",
     val ruleSets: ScreeningRuleSets = ScreeningRuleSets.EMPTY,
+    val batteryOptimizationExempt: Boolean = true,
+    val shouldPromptBatteryOptimization: Boolean = false,
 )
 
 data class CallShieldMessage(
@@ -64,6 +66,7 @@ class CallShieldActions(
     val onToggleBlockedCallAlerts: (Boolean) -> Unit,
     val onRequestContactsForScreening: () -> Unit,
     val onRequestNotificationsPermission: () -> Unit,
+    val onRequestBatteryOptimizationExemption: () -> Unit,
     val onAddBlockedPrefix: (String) -> Unit,
     val onAddAllowedPrefix: (String) -> Unit,
     val onRemovePrefix: (StoredNumberEntry) -> Unit,

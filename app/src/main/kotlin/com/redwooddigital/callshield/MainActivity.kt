@@ -6,9 +6,12 @@ import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.ContactsContract
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -24,6 +27,7 @@ import com.redwooddigital.callshield.data.ScreeningModeSettings
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.data.StoredNumberRepository
+import com.redwooddigital.callshield.reliability.BatteryOptimizationPromptPolicy
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
 import com.redwooddigital.callshield.role.ScreeningRoleUi
@@ -157,6 +161,7 @@ class MainActivity : ComponentActivity() {
         },
         onRequestContactsForScreening = ::requestContactsForScreening,
         onRequestNotificationsPermission = ::requestNotificationsPermission,
+        onRequestBatteryOptimizationExemption = ::requestBatteryOptimizationExemption,
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
         onAddAllowedPrefix = { raw -> addPrefix(raw, allow = true) },
         onRemovePrefix = ::removePrefix,
@@ -199,6 +204,7 @@ class MainActivity : ComponentActivity() {
         val contactsGranted = isPermissionGranted(Manifest.permission.READ_CONTACTS)
         val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
+        val batteryOptimizationExempt = isIgnoringBatteryOptimizations()
         val appContext = applicationContext
         databaseExecutor.execute {
             val blocked = storedNumberRepository.blockedEntries()
@@ -242,6 +248,9 @@ class MainActivity : ComponentActivity() {
                         totalStoredRuleCount = totalStoredRuleCount,
                         ruleSummary = BlockDecider.debugRuleSummary(),
                         ruleSets = diagnosticRuleSets,
+                        batteryOptimizationExempt = batteryOptimizationExempt,
+                        shouldPromptBatteryOptimization =
+                            BatteryOptimizationPromptPolicy.shouldPrompt(batteryOptimizationExempt),
                     ),
                 )
             }
@@ -302,6 +311,27 @@ class MainActivity : ComponentActivity() {
 
     private fun isPermissionGranted(permission: String): Boolean {
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val powerManager = getSystemService(PowerManager::class.java) ?: return false
+        return powerManager.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun requestBatteryOptimizationExemption() {
+        if (!BatteryOptimizationPromptPolicy.shouldPrompt(isIgnoringBatteryOptimizations())) {
+            showMessage("Battery optimization is already off for CallShield.")
+            refresh()
+            return
+        }
+        val requestIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        val launched = runCatching { startActivity(requestIntent) }.isSuccess
+        if (!launched) {
+            runCatching { startActivity(fallbackIntent) }
+        }
     }
 
     override fun onRequestPermissionsResult(

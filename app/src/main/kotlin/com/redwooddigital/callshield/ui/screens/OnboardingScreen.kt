@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +70,27 @@ fun OnboardingScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        if (state.diagnostics.shouldPromptBatteryOptimization) {
+            SectionCard(
+                title = "Keep protection awake",
+                subtitle = "Optional, but helpful for reliability.",
+                icon = Icons.Filled.Warning,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Ask Android not to optimize CallShield so the call screener is less likely to be stopped between calls.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SecondaryButton(
+                        text = "Allow battery exemption",
+                        onClick = actions.onRequestBatteryOptimizationExemption,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
 
         SectionCard(
