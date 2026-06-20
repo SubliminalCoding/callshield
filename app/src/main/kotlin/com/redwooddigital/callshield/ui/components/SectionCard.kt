@@ -1,5 +1,6 @@
 package com.redwooddigital.callshield.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,13 +34,15 @@ fun SectionCard(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 2.dp,
+        tonalElevation = 2.dp,
+        shadowElevation = 4.dp,
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(22.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {
@@ -49,7 +52,7 @@ fun SectionCard(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp),
                         )
-                        Spacer(Modifier.size(10.dp))
+                        Spacer(Modifier.size(12.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -69,7 +72,7 @@ fun SectionCard(
                         Row(horizontalArrangement = Arrangement.End) { trailing() }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
             }
             content()
         }

@@ -1,5 +1,8 @@
 package com.redwooddigital.callshield.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +69,15 @@ fun StatusHero(
     val countLabel = "$blockedCount call${if (blockedCount == 1) "" else "s"} blocked"
     val indicatorText = if (isProtected) "Active in this profile" else "Setup needed"
     val indicatorColor = if (isProtected) extra.protected else extra.paused
+    val animatedCount by animateIntAsState(
+        targetValue = blockedCount,
+        animationSpec = spring(),
+        label = "blockedCount",
+    )
+    val animatedIndicatorColor by animateColorAsState(
+        targetValue = indicatorColor,
+        label = "indicatorColor",
+    )
 
     Surface(
         modifier = modifier
@@ -73,7 +86,8 @@ fun StatusHero(
                 contentDescription = "$title. $stateWord. $indicatorText. $countLabel. $support"
             },
         shape = MaterialTheme.shapes.extraLarge,
-        shadowElevation = 8.dp,
+        tonalElevation = 3.dp,
+        shadowElevation = 12.dp,
     ) {
         Box(
             modifier = Modifier
@@ -102,7 +116,7 @@ fun StatusHero(
                         HeroIndicator(
                             stateWord = stateWord,
                             indicatorText = indicatorText,
-                            indicatorColor = indicatorColor,
+                            indicatorColor = animatedIndicatorColor,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -115,7 +129,7 @@ fun StatusHero(
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = blockedCount.toString(),
+                        text = animatedCount.toString(),
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.Black,
                         color = onHero,

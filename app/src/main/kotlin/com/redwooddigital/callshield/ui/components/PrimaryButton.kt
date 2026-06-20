@@ -34,6 +34,11 @@ fun PrimaryButton(
         enabled = enabled,
         shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         contentPadding = ButtonDefaults.ContentPadding,
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 3.dp,
+            pressedElevation = 1.dp,
+            disabledElevation = 0.dp,
+        ),
     ) {
         Row(
             horizontalArrangement = Arrangement.Center,

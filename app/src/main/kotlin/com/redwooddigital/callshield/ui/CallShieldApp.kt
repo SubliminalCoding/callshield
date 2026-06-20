@@ -1,5 +1,12 @@
 package com.redwooddigital.callshield.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -118,17 +125,31 @@ fun CallShieldApp(
             val contentModifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-            when (current) {
-                Destination.HOME -> HomeScreen(
-                    state = state,
-                    actions = actions,
-                    onOpenSetup = { current = Destination.SETUP },
-                    modifier = contentModifier,
-                )
-                Destination.BLOCKLIST -> BlocklistScreen(state, actions, contentModifier)
-                Destination.SPAM -> SpamScreen(state, actions, contentModifier)
-                Destination.CALL_LOG -> CallLogScreen(state, actions, contentModifier)
-                Destination.SETUP -> SetupScreen(state, actions, contentModifier)
+            AnimatedContent(
+                targetState = current,
+                transitionSpec = {
+                    (
+                        fadeIn(animationSpec = tween(160)) +
+                            slideInHorizontally(animationSpec = tween(180)) { it / 12 }
+                        ) togetherWith (
+                        fadeOut(animationSpec = tween(110)) +
+                            slideOutHorizontally(animationSpec = tween(110)) { -it / 18 }
+                        )
+                },
+                label = "screen transition",
+            ) { destination ->
+                when (destination) {
+                    Destination.HOME -> HomeScreen(
+                        state = state,
+                        actions = actions,
+                        onOpenSetup = { current = Destination.SETUP },
+                        modifier = contentModifier,
+                    )
+                    Destination.BLOCKLIST -> BlocklistScreen(state, actions, contentModifier)
+                    Destination.SPAM -> SpamScreen(state, actions, contentModifier)
+                    Destination.CALL_LOG -> CallLogScreen(state, actions, contentModifier)
+                    Destination.SETUP -> SetupScreen(state, actions, contentModifier)
+                }
             }
         }
 
