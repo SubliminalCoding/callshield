@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Central CallShield theme — the single source of truth for color, type, and
- * shape. BOLD & CONFIDENT: high-contrast surfaces, one committed deep-violet
- * accent, and a full first-class dark mode. Every screen built on the component
+ * shape. BOLD & CONFIDENT: high-contrast warm neutrals, one committed jewel
+ * violet accent, and a full first-class dark mode. Every screen built on the component
  * kit consumes this; do not introduce a parallel design language.
  *
  * We deliberately do NOT use Material You dynamic color — the brand accent is
@@ -20,37 +20,37 @@ import androidx.compose.ui.graphics.Color
  */
 
 private val LightColors = lightColorScheme(
-    primary = Violet600,
+    primary = Amethyst600,
     onPrimary = White,
-    primaryContainer = Violet100,
-    onPrimaryContainer = Violet900,
-    secondary = Violet700,
+    primaryContainer = Amethyst100,
+    onPrimaryContainer = Amethyst900,
+    secondary = Sapphire700,
     onSecondary = White,
-    secondaryContainer = Violet100,
-    onSecondaryContainer = Violet800,
+    secondaryContainer = Mist,
+    onSecondaryContainer = Sapphire700,
     tertiary = ProtectedGreen,
     onTertiary = White,
-    background = Cloud,
+    background = Parchment,
     onBackground = Ink,
-    surface = White,
+    surface = Bone,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFEDEBF3),
+    surfaceVariant = Mist,
     onSurfaceVariant = InkSoft,
-    outline = Color(0xFFCFCAD9),
-    outlineVariant = Color(0xFFE4E1EC),
+    outline = Color(0xFFD9D5CC),
+    outlineVariant = Color(0xFFE3DED4),
     error = DangerRed,
     onError = White,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Violet300,
-    onPrimary = Violet900,
-    primaryContainer = Violet700,
-    onPrimaryContainer = Violet100,
-    secondary = Violet400,
-    onSecondary = Violet900,
-    secondaryContainer = Violet800,
-    onSecondaryContainer = Violet100,
+    primary = Amethyst300,
+    onPrimary = NightBg,
+    primaryContainer = Amethyst700,
+    onPrimaryContainer = Amethyst100,
+    secondary = Sapphire400,
+    onSecondary = NightBg,
+    secondaryContainer = Color(0xFF1E2F4A),
+    onSecondaryContainer = Color(0xFFD8E5F8),
     tertiary = ProtectedGreenDark,
     onTertiary = Color(0xFF06230F),
     background = NightBg,
@@ -59,8 +59,8 @@ private val DarkColors = darkColorScheme(
     onSurface = NightOn,
     surfaceVariant = NightSurfaceHigh,
     onSurfaceVariant = NightOnSoft,
-    outline = Color(0xFF433C57),
-    outlineVariant = Color(0xFF2C2640),
+    outline = Color(0xFF2F3440),
+    outlineVariant = Color(0xFF262B35),
     error = DangerRedDark,
     onError = Color(0xFF2A0606),
 )
@@ -85,8 +85,8 @@ private val LightExtraColors = CallShieldExtraColors(
     paused = PausedAmber,
     onPaused = White,
     danger = DangerRed,
-    heroGradientTop = Violet600,
-    heroGradientBottom = Violet800,
+    heroGradientTop = Amethyst600,
+    heroGradientBottom = Sapphire700,
 )
 
 private val DarkExtraColors = CallShieldExtraColors(
@@ -95,8 +95,8 @@ private val DarkExtraColors = CallShieldExtraColors(
     paused = PausedAmberDark,
     onPaused = Color(0xFF2A1A00),
     danger = DangerRedDark,
-    heroGradientTop = Violet700,
-    heroGradientBottom = Violet900,
+    heroGradientTop = Amethyst700,
+    heroGradientBottom = Amethyst900,
 )
 
 private val LocalCallShieldExtraColors = staticCompositionLocalOf { LightExtraColors }

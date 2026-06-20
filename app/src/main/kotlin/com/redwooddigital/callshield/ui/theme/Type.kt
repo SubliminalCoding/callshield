@@ -7,10 +7,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * BOLD type scale. Display/headline weights are pushed to Black/ExtraBold so the
- * status hero and section headers read as confident and high-impact. Body stays
- * comfortable and legible. Uses the platform default family (no font download —
- * the app must build and run fully offline).
+ * BOLD type scale. Display/headline weights stay confident, while slightly
+ * tighter sizes keep dense operational screens readable on smaller phones. Body
+ * stays comfortable and legible. Uses the platform default family (no font
+ * download — the app must build and run fully offline).
  */
 private val Default = FontFamily.Default
 
@@ -18,22 +18,22 @@ val CallShieldTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = Default,
         fontWeight = FontWeight.Black,
-        fontSize = 52.sp,
+        fontSize = 50.sp,
         lineHeight = 56.sp,
         letterSpacing = 0.sp,
     ),
     displayMedium = TextStyle(
         fontFamily = Default,
         fontWeight = FontWeight.Black,
-        fontSize = 40.sp,
-        lineHeight = 46.sp,
+        fontSize = 38.sp,
+        lineHeight = 44.sp,
         letterSpacing = 0.sp,
     ),
     headlineLarge = TextStyle(
         fontFamily = Default,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
+        fontSize = 29.sp,
+        lineHeight = 35.sp,
         letterSpacing = 0.sp,
     ),
     headlineMedium = TextStyle(

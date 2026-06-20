@@ -3,38 +3,40 @@ package com.redwooddigital.callshield.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * BOLD & CONFIDENT palette. One committed accent — deep violet — chosen for a
- * powerful, trustworthy, "secure" feel with strong AA contrast on both light and
- * dark surfaces. Status colors (protected / paused / danger) are brand tokens
- * carried alongside the Material scheme via [CallShieldExtraColors].
+ * BOLD & CONFIDENT palette. Jewel-toned violet is the identity color, supported
+ * by warm premium neutrals plus emerald/ruby status colors. The goal is a secure
+ * product feel without turning every surface purple.
  */
 
-// --- Accent: deep violet ---
-val Violet900 = Color(0xFF2A0E66)
-val Violet800 = Color(0xFF3B1A8A)
-val Violet700 = Color(0xFF5B21B6)
-val Violet600 = Color(0xFF6D28D9) // primary accent (light)
-val Violet400 = Color(0xFF9B7BF0)
-val Violet300 = Color(0xFFA78BFA) // primary accent (dark)
-val Violet100 = Color(0xFFEDE4FF)
+// --- Jewel accents ---
+val Amethyst900 = Color(0xFF2E174F)
+val Amethyst800 = Color(0xFF3E206A)
+val Amethyst700 = Color(0xFF4C2A78)
+val Amethyst600 = Color(0xFF5A3585)
+val Amethyst400 = Color(0xFF8F68C2)
+val Amethyst300 = Color(0xFFBFA7E8)
+val Amethyst100 = Color(0xFFEAE1F7)
+val Sapphire700 = Color(0xFF1A3D6A)
+val Sapphire400 = Color(0xFF4D78B8)
 
-// --- Neutrals ---
-val Ink = Color(0xFF14121A)
-val InkSoft = Color(0xFF45414F)
-val Cloud = Color(0xFFF7F7FB)
-val White = Color(0xFFFFFFFF)
-val Snow = Color(0xFFFCFBFF)
+// --- Warm premium neutrals ---
+val Ink = Color(0xFF1A1D24)
+val InkSoft = Color(0xFF44495A)
+val Parchment = Color(0xFFF7F5F0)
+val Bone = Color(0xFFFBFAF6)
+val Mist = Color(0xFFEEEAE2)
+val White = Color(0xFFFEFDF9)
 
-val NightBg = Color(0xFF0C0A12)
-val NightSurface = Color(0xFF15121E)
-val NightSurfaceHigh = Color(0xFF211C30)
-val NightOn = Color(0xFFF4F2F8)
-val NightOnSoft = Color(0xFFBEB8CC)
+val NightBg = Color(0xFF0E1014)
+val NightSurface = Color(0xFF181B22)
+val NightSurfaceHigh = Color(0xFF22262F)
+val NightOn = Color(0xFFE8E6E1)
+val NightOnSoft = Color(0xFFA8A6A0)
 
 // --- Semantic status ---
-val ProtectedGreen = Color(0xFF16A34A)
-val ProtectedGreenDark = Color(0xFF22C55E)
-val PausedAmber = Color(0xFFD97706)
-val PausedAmberDark = Color(0xFFFBBF24)
-val DangerRed = Color(0xFFDC2626)
-val DangerRedDark = Color(0xFFF87171)
+val ProtectedGreen = Color(0xFF0A5A3F)
+val ProtectedGreenDark = Color(0xFF0F7A55)
+val PausedAmber = Color(0xFFB58812)
+val PausedAmberDark = Color(0xFFD4A017)
+val DangerRed = Color(0xFF6A1824)
+val DangerRedDark = Color(0xFFB84B5A)
