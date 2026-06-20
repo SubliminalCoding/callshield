@@ -1,15 +1,20 @@
 package com.redwooddigital.callshield.ui.screens
 
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Clear
@@ -20,19 +25,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.data.BlockedCallChartData
 import com.redwooddigital.callshield.data.BlockedCallStats
 import com.redwooddigital.callshield.data.BlockedCaller
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.components.BlockedCallsChart
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.StatusHero
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -114,6 +127,9 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
         )
     }
 
+    val reduceMotion = rememberReduceMotion()
+    val chartData = remember(stats.recentDays) { BlockedCallChartData.from(stats.recentDays) }
+
     SectionCard(
         title = "Protection dashboard",
         subtitle = "Recent blocking activity from your call history.",
@@ -146,22 +162,97 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
             )
         }
 
-        RecentBlockedBars(
+        BlockedTrend(
             stats = stats,
-            modifier = Modifier.padding(top = 18.dp),
+            chartData = chartData,
+            reduceMotion = reduceMotion,
+            modifier = Modifier.padding(top = 20.dp),
         )
 
         if (stats.topOffenders.isNotEmpty()) {
+            val topCount = stats.topOffenders.first().blockedCount.coerceAtLeast(1)
             Text(
                 text = "Top blocked callers",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
+                modifier = Modifier.padding(top = 22.dp, bottom = 12.dp),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 stats.topOffenders.forEachIndexed { index, caller ->
-                    TopOffenderRow(rank = index + 1, caller = caller)
+                    TopOffenderCard(
+                        rank = index + 1,
+                        caller = caller,
+                        shareOfTop = caller.blockedCount.toFloat() / topCount,
+                        index = index,
+                        reduceMotion = reduceMotion,
+                    )
                 }
+            }
+        }
+    }
+}
+
+/** True when the user has turned system animations off (accessibility). */
+@Composable
+private fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        val scale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
+        scale == 0f
+    }
+}
+
+@Composable
+private fun BlockedTrend(
+    stats: BlockedCallStats,
+    chartData: BlockedCallChartData,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Last 7 days",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (chartData.peak > 0) {
+                Text(
+                    text = "Peak ${chartData.peak}/day",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        BlockedCallsChart(
+            data = chartData,
+            reduceMotion = reduceMotion,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            stats.recentDays.forEachIndexed { index, _ ->
+                Text(
+                    text = if (index == stats.recentDays.lastIndex) {
+                        "Today"
+                    } else {
+                        "-${stats.recentDays.lastIndex - index}d"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -200,117 +291,98 @@ private fun DashboardMetric(
 }
 
 @Composable
-private fun RecentBlockedBars(
-    stats: BlockedCallStats,
-    modifier: Modifier = Modifier,
+private fun TopOffenderCard(
+    rank: Int,
+    caller: BlockedCaller,
+    shareOfTop: Float,
+    index: Int,
+    reduceMotion: Boolean,
 ) {
-    val maxCount = stats.recentDays.maxOf { it.blockedCount }.coerceAtLeast(1)
-    Column(modifier = modifier) {
-        Text(
-            text = "Last 7 days",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 92.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            stats.recentDays.forEachIndexed { index, day ->
-                val heightFraction = day.blockedCount.toFloat() / maxCount
-                DailyBlockedBar(
-                    label = if (index == stats.recentDays.lastIndex) "Today" else "-${stats.recentDays.lastIndex - index}d",
-                    count = day.blockedCount,
-                    heightFraction = heightFraction,
-                    modifier = Modifier.weight(1f),
+    // Staggered entrance: each card eases up + fades in just after the one above.
+    val entrance = remember(caller, reduceMotion) {
+        Animatable(if (reduceMotion) 1f else 0f)
+    }
+    LaunchedEffect(caller, reduceMotion) {
+        if (!reduceMotion) {
+            entrance.snapTo(0f)
+            delay(index * 70L)
+            entrance.animateTo(1f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
+        }
+    }
+    // The share bar grows from empty to its proportion of the worst offender.
+    val barTarget = shareOfTop.coerceIn(0f, 1f)
+    val barFill by animateFloatAsState(
+        targetValue = if (reduceMotion) barTarget else barTarget * entrance.value,
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "offenderBar",
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = entrance.value
+                translationY = (1f - entrance.value) * 16.dp.toPx()
+            },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 1.dp,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (rank == 1) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                ) {
+                    Text(
+                        text = "#$rank",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (rank == 1) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+                Text(
+                    text = caller.number,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .weight(1f),
+                )
+                Text(
+                    text = "${caller.blockedCount}x",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            // Relative-frequency track: a quick read of who is worst at a glance.
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(barFill)
+                        .height(6.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.primary),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DailyBlockedBar(
-    label: String,
-    count: Int,
-    heightFraction: Float,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Bottom,
-    ) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(
-            modifier = Modifier
-                .padding(top = 4.dp, bottom = 6.dp)
-                .heightIn(min = 44.dp)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxHeight(heightFraction.coerceIn(0.08f, 1f))
-                    .width(18.dp),
-                shape = MaterialTheme.shapes.small,
-                color = if (count > 0) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                },
-            ) {}
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun TopOffenderRow(rank: Int, caller: BlockedCaller) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-        ) {
-            Text(
-                text = "#$rank",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-        }
-        Text(
-            text = caller.number,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(horizontal = 12.dp)
-                .weight(1f),
-        )
-        Text(
-            text = "${caller.blockedCount}x",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
     }
 }
 
