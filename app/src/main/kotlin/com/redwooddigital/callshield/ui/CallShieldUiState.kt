@@ -49,6 +49,7 @@ class CallShieldActions(
     val onToggleWithheld: (Boolean) -> Unit,
     val onToggleNeighborSpoof: (Boolean) -> Unit,
     val onSaveOwnNumber: (String) -> Unit,
+    val onToggleBlockedCallAlerts: (Boolean) -> Unit,
     val onAddBlockedPrefix: (String) -> Unit,
     val onAddAllowedPrefix: (String) -> Unit,
     val onRemovePrefix: (StoredNumberEntry) -> Unit,

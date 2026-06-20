@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +74,20 @@ fun SpamScreen(
                     icon = Icons.Filled.Person,
                 )
             }
+        }
+
+        SectionCard(
+            title = "Blocked-call alerts",
+            subtitle = "Know when a call was stopped so you can ignore any voicemail.",
+            icon = Icons.Filled.Notifications,
+        ) {
+            ToggleCard(
+                title = "Alert me about blocked calls",
+                description = "Show a notification when CallShield blocks a call.",
+                checked = state.settings.blockedCallAlertsEnabled,
+                onCheckedChange = actions.onToggleBlockedCallAlerts,
+                icon = Icons.Filled.Notifications,
+            )
         }
 
         OwnNumberCard(state, actions)

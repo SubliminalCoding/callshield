@@ -6,6 +6,7 @@ import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
         }
         refresh()
         maybeRequestContactsForScreening()
+        maybeRequestNotificationsPermission()
     }
 
     override fun onResume() {
@@ -141,6 +143,11 @@ class MainActivity : ComponentActivity() {
         onSaveOwnNumber = { raw ->
             callHandlingSettingsRepository.setOwnNumber(raw)
             showMessage(if (raw.isBlank()) "Your number was cleared." else "Your number was saved.")
+            refresh()
+        },
+        onToggleBlockedCallAlerts = { checked ->
+            callHandlingSettingsRepository.setBlockedCallAlertsEnabled(checked)
+            if (checked) maybeRequestNotificationsPermission()
             refresh()
         },
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
@@ -226,13 +233,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Ask for notification posting once on launch (API 33+) so the blocked-call
+     * alert can appear. Only prompts when the alert setting is on; if the user
+     * denies it, blocking still works — the alert is simply suppressed.
+     */
+    private fun maybeRequestNotificationsPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (!callHandlingSettingsRepository.currentSettings().blockedCallAlertsEnabled) return
+        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS,
+            )
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<String>,
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CONTACTS_FOR_SCREENING) {
+        if (requestCode == REQUEST_CONTACTS_FOR_SCREENING || requestCode == REQUEST_POST_NOTIFICATIONS) {
             refresh()
         }
     }
@@ -436,6 +461,7 @@ class MainActivity : ComponentActivity() {
         private const val REQUEST_SCREENING_ROLE = 1
         private const val REQUEST_PICK_BLOCKED_CONTACT = 2
         private const val REQUEST_CONTACTS_FOR_SCREENING = 3
+        private const val REQUEST_POST_NOTIFICATIONS = 4
         private const val PREFS_NAME = "callshield_onboarding"
         private const val KEY_ONBOARDING_SEEN = "seen"
 

@@ -16,6 +16,7 @@ class CallHandlingSettingsRepository(context: Context) {
             blockWithheldNumbers = prefs.getBoolean(KEY_BLOCK_WITHHELD_NUMBERS, false),
             blockNeighborSpoofNumbers = prefs.getBoolean(KEY_BLOCK_NEIGHBOR_SPOOF_NUMBERS, false),
             ownNumber = prefs.getString(KEY_OWN_NUMBER, "") ?: "",
+            blockedCallAlertsEnabled = prefs.getBoolean(KEY_BLOCKED_CALL_ALERTS, true),
         )
 
     fun setBlockedCallAction(action: BlockedCallAction) {
@@ -46,6 +47,10 @@ class CallHandlingSettingsRepository(context: Context) {
         prefs.edit().putString(KEY_OWN_NUMBER, rawNumber).apply()
     }
 
+    fun setBlockedCallAlertsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BLOCKED_CALL_ALERTS, enabled).apply()
+    }
+
     private fun blockedCallAction(): BlockedCallAction {
         val persisted = prefs.getString(KEY_BLOCKED_CALL_ACTION, null) ?: return BlockedCallAction.REJECT
         return BlockedCallAction.entries.firstOrNull { it.name == persisted } ?: BlockedCallAction.REJECT
@@ -60,5 +65,6 @@ class CallHandlingSettingsRepository(context: Context) {
         private const val KEY_BLOCK_WITHHELD_NUMBERS = "block_withheld_numbers"
         private const val KEY_BLOCK_NEIGHBOR_SPOOF_NUMBERS = "block_neighbor_spoof_numbers"
         private const val KEY_OWN_NUMBER = "own_number"
+        private const val KEY_BLOCKED_CALL_ALERTS = "blocked_call_alerts"
     }
 }

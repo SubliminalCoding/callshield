@@ -22,6 +22,14 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+      POST_NOTIFICATIONS (API 33+) lets CallShield warn you when it blocks a
+      call, so you can ignore any voicemail the blocked caller leaves. Requested
+      gracefully at runtime; if denied, blocking still works silently — only the
+      alert is suppressed.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

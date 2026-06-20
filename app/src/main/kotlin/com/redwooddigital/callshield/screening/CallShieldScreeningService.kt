@@ -52,6 +52,17 @@ class CallShieldScreeningService : CallScreeningService() {
         ScreenedCallLogger.recordAsync(this, number, flags, decision.rule)
 
         respondToCall(callDetails, buildResponse(flags))
+
+        // Posted AFTER responding so it never eats into the 5s screening window.
+        // The policy decides whether anything shows; this is a no-op for allowed
+        // calls, when alerts are off, or when the user suppressed notifications.
+        BlockedCallNotifier.notifyBlocked(
+            context = this,
+            rawNumber = number,
+            flags = flags,
+            rule = decision.rule,
+            alertsEnabled = settings.blockedCallAlertsEnabled,
+        )
     }
 
     companion object {
