@@ -117,7 +117,7 @@ fun CallShieldApp(
                 )
                 Destination.BLOCKLIST -> BlocklistScreen(state, actions, contentModifier)
                 Destination.SPAM -> SpamScreen(state, actions, contentModifier)
-                Destination.CALL_LOG -> CallLogScreen(state, contentModifier)
+                Destination.CALL_LOG -> CallLogScreen(state, actions, contentModifier)
                 Destination.SETUP -> SetupScreen(state, actions, contentModifier)
             }
         }

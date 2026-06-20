@@ -13,8 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 import com.redwooddigital.callshield.data.CallShieldDatabase
+import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.ScreenedCallLogRepository
 import com.redwooddigital.callshield.data.StoredNumberEntry
+import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.data.StoredNumberRepository
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
@@ -108,6 +110,8 @@ class MainActivity : ComponentActivity() {
         onRequestRole = ::requestScreeningRole,
         onSubmitBlockedNumber = ::submitBlockedNumber,
         onPickBlockedContact = ::pickBlockedContact,
+        onBlockScreenedCall = ::blockScreenedCall,
+        onAllowScreenedCall = ::allowScreenedCall,
         onStartEditBlocked = { entry ->
             editingBlockedNumber = entry
             refresh()
@@ -175,6 +179,7 @@ class MainActivity : ComponentActivity() {
         val editing = editingBlockedNumber
         databaseExecutor.execute {
             val blocked = storedNumberRepository.blockedEntries()
+            val allowed = storedNumberRepository.allowedEntries()
             val blockedPrefixes = storedNumberRepository.blockedPrefixEntries()
             val allowedPrefixes = storedNumberRepository.allowedPrefixEntries()
             val log = screenedCallLogRepository.recentEntries(limit = 200)
@@ -185,6 +190,7 @@ class MainActivity : ComponentActivity() {
                     roleIsHeld = held,
                     settings = settings,
                     blockedEntries = blocked,
+                    allowedEntries = allowed,
                     blockedPrefixEntries = blockedPrefixes,
                     allowedPrefixEntries = allowedPrefixes,
                     screenedCalls = log.take(20),
@@ -249,6 +255,43 @@ class MainActivity : ComponentActivity() {
                 refresh()
             }
         }
+    }
+
+    private fun blockScreenedCall(entry: ScreenedCallLogEntry) {
+        val number = savableLogNumber(entry)
+        if (number == null) {
+            showMessage("This call does not have a phone number to block.")
+            return
+        }
+        databaseExecutor.execute {
+            storedNumberRepository.deleteAllowedNumber(number)
+            val saved = storedNumberRepository.upsertBlockedNumber(number)
+            runOnUiThread {
+                showMessage(if (saved) "Caller added to the blocklist." else "Could not block that caller.")
+                refresh()
+            }
+        }
+    }
+
+    private fun allowScreenedCall(entry: ScreenedCallLogEntry) {
+        val number = savableLogNumber(entry)
+        if (number == null) {
+            showMessage("This call does not have a phone number to allow.")
+            return
+        }
+        databaseExecutor.execute {
+            storedNumberRepository.deleteBlockedNumber(number)
+            val saved = storedNumberRepository.upsertAllowedNumber(number)
+            runOnUiThread {
+                showMessage(if (saved) "Caller will always be allowed." else "Could not allow that caller.")
+                refresh()
+            }
+        }
+    }
+
+    private fun savableLogNumber(entry: ScreenedCallLogEntry): String? {
+        val raw = entry.normalizedNumber ?: entry.rawNumber?.let(PhoneNumberEntryFormatter::valueForSubmit)
+        return raw?.takeIf { StoredNumberInput.normalizedOrNull(it) != null }
     }
 
     private fun restoreBlockedNumber(entry: StoredNumberEntry) {

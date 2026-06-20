@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,18 +22,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
+import com.redwooddigital.callshield.data.StoredNumberInput
+import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.components.EmptyState
+import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.components.SecondaryButton
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 fun CallLogScreen(
     state: CallShieldUiState,
+    actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
     val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    val blockedNumbers = remember(state.blockedEntries) {
+        state.blockedEntries.map { it.normalizedNumber }.toSet()
+    }
+    val allowedNumbers = remember(state.allowedEntries) {
+        state.allowedEntries.map { it.normalizedNumber }.toSet()
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -58,7 +70,14 @@ fun CallLogScreen(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.screenedCalls.forEach { entry ->
-                        CallLogRow(entry, formatter.format(Date(entry.screenedAtEpochMillis)))
+                        CallLogRow(
+                            entry = entry,
+                            timestamp = formatter.format(Date(entry.screenedAtEpochMillis)),
+                            isBlocked = entry.normalizedNumber in blockedNumbers,
+                            isAllowed = entry.normalizedNumber in allowedNumbers,
+                            onBlock = { actions.onBlockScreenedCall(entry) },
+                            onAllow = { actions.onAllowScreenedCall(entry) },
+                        )
                     }
                 }
             }
@@ -67,35 +86,89 @@ fun CallLogScreen(
 }
 
 @Composable
-private fun CallLogRow(entry: ScreenedCallLogEntry, timestamp: String) {
-    val decision = entry.decision.replace('_', ' ').lowercase()
-    val blocked = decision.contains("block") || decision.contains("reject") || decision.contains("disallow")
+private fun CallLogRow(
+    entry: ScreenedCallLogEntry,
+    timestamp: String,
+    isBlocked: Boolean,
+    isAllowed: Boolean,
+    onBlock: () -> Unit,
+    onAllow: () -> Unit,
+) {
+    val blockedByCallShield = entry.decision != com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_ALLOWED
+    val savable = entry.normalizedNumber?.let { StoredNumberInput.normalizedOrNull(it) != null } == true
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 104.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            androidx.compose.material3.Icon(
-                imageVector = if (blocked) Icons.Filled.Clear else Icons.Filled.CheckCircle,
-                contentDescription = if (blocked) "Blocked" else "Allowed",
-                tint = if (blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
-            )
-            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(
-                    text = entry.rawNumber ?: "Unknown number",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(
+                    imageVector = if (blockedByCallShield) Icons.Filled.Clear else Icons.Filled.CheckCircle,
+                    contentDescription = if (blockedByCallShield) "Blocked" else "Allowed",
+                    tint = if (blockedByCallShield) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
                 )
+                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(
+                        text = entry.rawNumber ?: entry.normalizedNumber ?: "Unknown number",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "$timestamp · ${decisionLabel(entry)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (savable) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SecondaryButton(
+                        text = if (isAllowed) "Allowed" else "Allow",
+                        onClick = onAllow,
+                        enabled = !isAllowed,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PrimaryButton(
+                        text = if (isBlocked) "Blocked" else "Block",
+                        onClick = onBlock,
+                        enabled = !isBlocked,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
                 Text(
-                    text = "$timestamp · ${entry.decision.replace('_', ' ')} (${entry.rule.replace('_', ' ')})",
+                    text = "No phone number was available to save.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+    }
+}
+
+private fun decisionLabel(entry: ScreenedCallLogEntry): String {
+    val decision = when (entry.decision) {
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_ALLOWED ->
+            "CallShield let this call ring"
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_REJECTED ->
+            "CallShield blocked this call"
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_SILENCED ->
+            "CallShield silenced this call"
+        else -> "CallShield handled this call"
+    }
+    return if (entry.rule == com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.RULE_NONE) {
+        decision
+    } else {
+        "$decision (${entry.rule.replace('_', ' ')})"
     }
 }
