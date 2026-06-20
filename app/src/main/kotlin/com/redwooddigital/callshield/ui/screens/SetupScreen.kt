@@ -46,5 +46,7 @@ fun SetupScreen(
         }
 
         DiagnosticsSection(state = state, actions = actions)
+
+        BackupSection()
     }
 }
