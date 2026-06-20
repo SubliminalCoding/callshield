@@ -19,6 +19,7 @@ data class CallShieldUiState(
     val blockedPrefixEntries: List<StoredNumberEntry> = emptyList(),
     val allowedPrefixEntries: List<StoredNumberEntry> = emptyList(),
     val screenedCalls: List<ScreenedCallLogEntry> = emptyList(),
+    val statsCalls: List<ScreenedCallLogEntry> = emptyList(),
     val blockedCount: Int = 0,
     val editingNumber: StoredNumberEntry? = null,
     val showOnboarding: Boolean = false,

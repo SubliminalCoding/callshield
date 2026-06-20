@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
                     blockedPrefixEntries = blockedPrefixes,
                     allowedPrefixEntries = allowedPrefixes,
                     screenedCalls = log.take(20),
+                    statsCalls = log,
                     blockedCount = blockedCount,
                     editingNumber = editing,
                     showOnboarding = shouldShowOnboarding(),
