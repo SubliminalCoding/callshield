@@ -48,27 +48,30 @@ fun SpamScreen(
     ) {
         SectionCard(
             title = "Spam rules",
-            subtitle = "Automatically turn away likely-spam calls.",
+            subtitle = "Turn away suspicious calls before they interrupt you.",
             icon = Icons.Filled.Warning,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ToggleCard(
-                    title = "Block failed verification",
-                    description = "Reject calls the carrier couldn't verify (likely spoofed).",
+                    title = "Block numbers that fail caller checks",
+                    description = "Reject calls when the phone network says the caller ID did not check out.",
                     checked = state.settings.autoBlockFailedVerification,
                     onCheckedChange = actions.onToggleFailedVerification,
+                    icon = Icons.Filled.Warning,
                 )
                 ToggleCard(
-                    title = "Block withheld numbers",
-                    description = "Reject calls that hide their number.",
+                    title = "Block hidden callers",
+                    description = "Reject calls that do not show a phone number.",
                     checked = state.settings.blockWithheldNumbers,
                     onCheckedChange = actions.onToggleWithheld,
+                    icon = Icons.Filled.Lock,
                 )
                 ToggleCard(
-                    title = "Block neighbor spoofing",
-                    description = "Reject calls faking your own area code and prefix.",
+                    title = "Block lookalike local numbers",
+                    description = "Reject calls that copy your area code and first three digits.",
                     checked = state.settings.blockNeighborSpoofNumbers,
                     onCheckedChange = actions.onToggleNeighborSpoof,
+                    icon = Icons.Filled.Person,
                 )
             }
         }
@@ -76,31 +79,41 @@ fun SpamScreen(
         OwnNumberCard(state, actions)
 
         SectionCard(
-            title = "Blocked prefixes",
-            subtitle = "Turn away whole ranges, e.g. a country or area code.",
+            title = "Blocked number ranges",
+            subtitle = "Turn away a whole country code, area code, or business range.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
-                label = "Blocked prefix",
+                label = "Number range to block",
                 placeholder = "+44",
-                buttonText = "Add blocked prefix",
+                buttonText = "Block range",
                 onSubmit = actions.onAddBlockedPrefix,
             )
-            PrefixList(state.blockedPrefixEntries, actions, "No blocked prefixes yet.")
+            PrefixList(
+                entries = state.blockedPrefixEntries,
+                actions = actions,
+                emptyTitle = "No blocked ranges yet",
+                emptyMessage = "Add a country code, area code, or range above when one keeps bothering you.",
+            )
         }
 
         SectionCard(
-            title = "Allowed prefixes",
-            subtitle = "Always let these ranges through, even if a broader rule blocks them.",
+            title = "Always allowed ranges",
+            subtitle = "Let trusted ranges through, even when a broader rule would block them.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
-                label = "Allowed prefix",
+                label = "Number range to allow",
                 placeholder = "+44 20",
-                buttonText = "Add allowed prefix",
+                buttonText = "Allow range",
                 onSubmit = actions.onAddAllowedPrefix,
             )
-            PrefixList(state.allowedPrefixEntries, actions, "No allowed prefixes yet.")
+            PrefixList(
+                entries = state.allowedPrefixEntries,
+                actions = actions,
+                emptyTitle = "No allowed ranges yet",
+                emptyMessage = "Add a trusted range when you want those calls to ring normally.",
+            )
         }
     }
 }
@@ -109,13 +122,14 @@ fun SpamScreen(
 private fun PrefixList(
     entries: List<com.redwooddigital.callshield.data.StoredNumberEntry>,
     actions: CallShieldActions,
+    emptyTitle: String,
     emptyMessage: String,
 ) {
     if (entries.isEmpty()) {
-        Text(
-            text = emptyMessage,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        EmptyState(
+            icon = Icons.Filled.Lock,
+            title = emptyTitle,
+            message = emptyMessage,
             modifier = Modifier.padding(top = 12.dp),
         )
     } else {
@@ -140,14 +154,17 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
 
     SectionCard(
         title = "Your number",
-        subtitle = "Used for neighbor-spoof detection. Optional.",
+        subtitle = "Optional. Saved on this phone to spot local lookalike calls.",
         icon = Icons.Filled.Person,
     ) {
         OutlinedTextField(
             value = text,
-            onValueChange = { text = it; error = null },
+            onValueChange = {
+                text = it
+                error = null
+            },
             label = { Text("Your phone number") },
-            placeholder = { Text("+1 555 123 4567") },
+            placeholder = { Text("(555) 123-4567") },
             singleLine = true,
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
@@ -161,7 +178,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
                 onClick = {
                     val raw = text.trim()
                     if (raw.isNotBlank() && StoredNumberInput.normalizedOrNull(raw) == null) {
-                        error = "Enter a phone number like +1 555 123 4567"
+                        error = "Enter a phone number like (555) 123-4567, or add a country code."
                         return@PrimaryButton
                     }
                     error = null
