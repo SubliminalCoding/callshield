@@ -7,6 +7,9 @@ import androidx.room.Upsert
 
 @Dao
 interface StoredNumberDao {
+    @Query("SELECT * FROM stored_number_entries")
+    fun allEntries(): List<StoredNumberEntry>
+
     @Query("SELECT * FROM stored_number_entries WHERE list_type = :listType ORDER BY normalized_number")
     fun entriesForList(listType: String): List<StoredNumberEntry>
 

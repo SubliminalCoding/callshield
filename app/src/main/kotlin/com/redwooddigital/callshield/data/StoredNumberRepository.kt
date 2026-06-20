@@ -6,13 +6,15 @@ class StoredNumberRepository(
     private val dao: StoredNumberDao,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    fun currentRuleSets(): ScreeningRuleSets =
-        ScreeningRuleSets(
-            blockedNumbers = dao.normalizedNumbersForList(StoredNumberListType.BLOCKED).toSet(),
-            allowedNumbers = dao.normalizedNumbersForList(StoredNumberListType.ALLOWED).toSet(),
-            blockedPrefixes = dao.normalizedNumbersForList(StoredNumberListType.BLOCKED_PREFIX).toSet(),
-            allowedPrefixes = dao.normalizedNumbersForList(StoredNumberListType.ALLOWED_PREFIX).toSet(),
+    fun currentRuleSets(): ScreeningRuleSets {
+        val entries = dao.allEntries()
+        return ScreeningRuleSets(
+            blockedNumbers = entries.normalizedNumbersFor(StoredNumberListType.BLOCKED),
+            allowedNumbers = entries.normalizedNumbersFor(StoredNumberListType.ALLOWED),
+            blockedPrefixes = entries.normalizedNumbersFor(StoredNumberListType.BLOCKED_PREFIX),
+            allowedPrefixes = entries.normalizedNumbersFor(StoredNumberListType.ALLOWED_PREFIX),
         ).normalized()
+    }
 
     fun blockedEntries(): List<StoredNumberEntry> =
         dao.entriesForList(StoredNumberListType.BLOCKED)
@@ -94,4 +96,9 @@ class StoredNumberRepository(
 
     private fun normalizedOrNull(rawNumber: String): String? =
         StoredNumberInput.normalizedOrNull(rawNumber)
+
+    private fun List<StoredNumberEntry>.normalizedNumbersFor(listType: String): Set<String> =
+        filter { it.listType == listType }
+            .map { it.normalizedNumber }
+            .toSet()
 }

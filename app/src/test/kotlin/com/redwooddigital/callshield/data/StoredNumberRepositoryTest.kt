@@ -79,16 +79,47 @@ class StoredNumberRepositoryTest {
         assertEquals("old block", entries.single().label)
     }
 
+    @Test
+    fun currentRuleSetsUsesOneSnapshotWhenRulesChangeDuringRead() {
+        repository.upsertAllowedNumber("+1 (555) 123-4567")
+        dao.afterFirstNormalizedRead = {
+            dao.deleteByNumber(StoredNumberListType.ALLOWED, "+15551234567")
+            dao.upsert(
+                StoredNumberEntry(
+                    listType = StoredNumberListType.BLOCKED,
+                    normalizedNumber = "+15551234567",
+                    displayNumber = "+15551234567",
+                    createdAtEpochMillis = 456L,
+                )
+            )
+        }
+
+        val ruleSets = repository.currentRuleSets()
+
+        assertEquals(emptySet<String>(), ruleSets.blockedNumbers)
+        assertEquals(setOf("+15551234567"), ruleSets.allowedNumbers)
+    }
+
     private class FakeStoredNumberDao : StoredNumberDao {
         private val entries = mutableMapOf<Pair<String, String>, StoredNumberEntry>()
+        var afterFirstNormalizedRead: (() -> Unit)? = null
+
+        override fun allEntries(): List<StoredNumberEntry> =
+            entries.values.sortedWith(compareBy<StoredNumberEntry> { it.listType }.thenBy { it.normalizedNumber })
 
         override fun entriesForList(listType: String): List<StoredNumberEntry> =
             entries.values
                 .filter { it.listType == listType }
                 .sortedBy { it.normalizedNumber }
 
-        override fun normalizedNumbersForList(listType: String): List<String> =
-            entriesForList(listType).map { it.normalizedNumber }
+        override fun normalizedNumbersForList(listType: String): List<String> {
+            val numbers = entriesForList(listType).map { it.normalizedNumber }
+            afterFirstNormalizedRead?.let { callback ->
+                afterFirstNormalizedRead = null
+                callback()
+            }
+            return numbers
+        }
 
         override fun upsert(entry: StoredNumberEntry) {
             entries[entry.listType to entry.normalizedNumber] = entry
