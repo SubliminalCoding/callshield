@@ -1,5 +1,11 @@
 package com.redwooddigital.callshield.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,23 +59,31 @@ fun CallLogScreen(
             },
             icon = Icons.Filled.Phone,
         ) {
-            if (state.screenedCalls.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Filled.Phone,
-                    title = "No calls handled yet",
-                    message = "When CallShield checks an incoming call, it will appear here.",
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    state.screenedCalls.forEach { entry ->
-                        CallLogRow(
-                            entry = entry,
-                            timestamp = formatter.format(Date(entry.screenedAtEpochMillis)),
-                            isBlocked = entry.normalizedNumber in blockedNumbers,
-                            isAllowed = entry.normalizedNumber in allowedNumbers,
-                            onBlock = { actions.onBlockScreenedCall(entry) },
-                            onAllow = { actions.onAllowScreenedCall(entry) },
-                        )
+            AnimatedContent(
+                targetState = state.screenedCalls.isEmpty(),
+                transitionSpec = {
+                    (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically())
+                },
+                label = "call log state",
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyState(
+                        icon = Icons.Filled.Phone,
+                        title = "No calls handled yet",
+                        message = "When CallShield checks an incoming call, it will appear here.",
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.screenedCalls.forEach { entry ->
+                            CallLogRow(
+                                entry = entry,
+                                timestamp = formatter.format(Date(entry.screenedAtEpochMillis)),
+                                isBlocked = entry.normalizedNumber in blockedNumbers,
+                                isAllowed = entry.normalizedNumber in allowedNumbers,
+                                onBlock = { actions.onBlockScreenedCall(entry) },
+                                onAllow = { actions.onAllowScreenedCall(entry) },
+                            )
+                        }
                     }
                 }
             }
@@ -92,6 +106,7 @@ private fun CallLogRow(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier
@@ -118,6 +133,7 @@ private fun CallLogRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                CallDispositionPill(decision = entry.decision)
             }
             if (savable) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,6 +175,31 @@ private fun CallLogRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CallDispositionPill(decision: String) {
+    val (label, containerColor, contentColor) = when (decision) {
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_ALLOWED ->
+            Triple("Rang", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_SILENCED ->
+            Triple("Quiet", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_REJECTED ->
+            Triple("Blocked", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        else ->
+            Triple("Handled", MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface)
+    }
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = containerColor,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 

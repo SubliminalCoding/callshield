@@ -1,5 +1,11 @@
 package com.redwooddigital.callshield.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,20 +109,28 @@ fun BlocklistScreen(
             title = "Blocked numbers",
             subtitle = numberCountLabel(state.blockedEntries.size),
         ) {
-            if (state.blockedEntries.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Filled.Clear,
-                    title = "No blocked numbers yet",
-                    message = "Add a number above and CallShield will stop its calls before they ring.",
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    state.blockedEntries.forEach { entry ->
-                        SwipeToRemoveNumberRow(
-                            entry = entry,
-                            onEdit = { actions.onStartEditBlocked(entry) },
-                            onRemove = { actions.onRemoveBlocked(entry) },
-                        )
+            AnimatedContent(
+                targetState = state.blockedEntries.isEmpty(),
+                transitionSpec = {
+                    (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically())
+                },
+                label = "blocked list state",
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyState(
+                        icon = Icons.Filled.Clear,
+                        title = "No blocked numbers yet",
+                        message = "Add a number above and CallShield will stop its calls before they ring.",
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.blockedEntries.forEach { entry ->
+                            SwipeToRemoveNumberRow(
+                                entry = entry,
+                                onEdit = { actions.onStartEditBlocked(entry) },
+                                onRemove = { actions.onRemoveBlocked(entry) },
+                            )
+                        }
                     }
                 }
             }
@@ -192,6 +206,7 @@ private fun RecentCallBlockRow(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 1.dp,
     ) {
         Row(
             modifier = Modifier

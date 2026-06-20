@@ -52,7 +52,7 @@ fun ToggleCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = containerColor,
-        tonalElevation = if (checked) 2.dp else 0.dp,
+        tonalElevation = if (checked) 2.dp else 1.dp,
     ) {
         Row(
             modifier = Modifier
@@ -66,7 +66,7 @@ fun ToggleCard(
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
                 )
-                .heightIn(min = 56.dp)
+                .heightIn(min = 64.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

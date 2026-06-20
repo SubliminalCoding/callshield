@@ -42,7 +42,7 @@ fun SectionCard(
         tonalElevation = 2.dp,
         shadowElevation = 4.dp,
     ) {
-        Column(modifier = Modifier.padding(22.dp)) {
+        Column(modifier = Modifier.padding(20.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {
@@ -72,7 +72,7 @@ fun SectionCard(
                         Row(horizontalArrangement = Arrangement.End) { trailing() }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
             }
             content()
         }
