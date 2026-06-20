@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
-import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.StatusHero
 
@@ -38,12 +37,30 @@ fun HomeScreen(
         StatusHero(
             isProtected = state.roleIsHeld,
             blockedCount = state.blockedCount,
+            supportingText = if (state.roleIsHeld) {
+                "CallShield is screening calls in this profile. Set it up in each profile where you answer calls."
+            } else {
+                "Turn on call screening in this profile to start blocking unwanted calls."
+            },
+            actionText = if (state.roleIsHeld) {
+                null
+            } else if (state.role.actionEnabled) {
+                state.role.actionText
+            } else {
+                "Open setup"
+            },
+            actionEnabled = true,
+            onAction = if (state.roleIsHeld) {
+                null
+            } else {
+                { if (state.role.actionEnabled) actions.onRequestRole() else onOpenSetup() }
+            },
         )
 
         if (!state.roleIsHeld) {
             SectionCard(
-                title = "Finish setup",
-                subtitle = "CallShield needs the screening role in this profile.",
+                title = "Why setup matters",
+                subtitle = "Screening is granted separately in each Android profile.",
                 icon = Icons.Filled.Warning,
             ) {
                 Text(
@@ -51,12 +68,6 @@ fun HomeScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Column(modifier = Modifier.padding(top = 16.dp)) {
-                    PrimaryButton(
-                        text = if (state.role.actionEnabled) state.role.actionText else "Open setup",
-                        onClick = { if (state.role.actionEnabled) actions.onRequestRole() else onOpenSetup() },
-                    )
-                }
             }
         }
 

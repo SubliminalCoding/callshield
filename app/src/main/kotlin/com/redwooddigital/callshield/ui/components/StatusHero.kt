@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +44,9 @@ fun StatusHero(
     modifier: Modifier = Modifier,
     headline: String? = null,
     supportingText: String? = null,
+    actionText: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: (() -> Unit)? = null,
 ) {
     val extra = CallShieldTheme.extraColors
     val gradient = if (isProtected) {
@@ -59,12 +63,14 @@ fun StatusHero(
         "Grant the screening role so CallShield can block calls here."
     }
     val countLabel = "$blockedCount call${if (blockedCount == 1) "" else "s"} blocked"
+    val indicatorText = if (isProtected) "Active in this profile" else "Setup needed"
+    val indicatorColor = if (isProtected) extra.protected else extra.paused
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clearAndSetSemantics {
-                contentDescription = "$title. $stateWord. $countLabel. $support"
+                contentDescription = "$title. $stateWord. $indicatorText. $countLabel. $support"
             },
         shape = MaterialTheme.shapes.extraLarge,
         shadowElevation = 8.dp,
@@ -93,11 +99,12 @@ fun StatusHero(
                     }
                     Spacer(Modifier.size(16.dp))
                     Column {
-                        Text(
-                            text = stateWord,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = onHero.copy(alpha = 0.85f),
+                        HeroIndicator(
+                            stateWord = stateWord,
+                            indicatorText = indicatorText,
+                            indicatorColor = indicatorColor,
                         )
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = title,
                             style = MaterialTheme.typography.headlineLarge,
@@ -138,7 +145,48 @@ fun StatusHero(
                     style = MaterialTheme.typography.bodyLarge,
                     color = onHero.copy(alpha = 0.92f),
                 )
+                if (actionText != null && onAction != null) {
+                    Spacer(Modifier.height(18.dp))
+                    PrimaryButton(
+                        text = actionText,
+                        onClick = onAction,
+                        enabled = actionEnabled,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HeroIndicator(
+    stateWord: String,
+    indicatorText: String,
+    indicatorColor: Color,
+) {
+    Surface(
+        color = Color.White.copy(alpha = 0.16f),
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(indicatorColor),
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = "$stateWord - $indicatorText",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.9f),
+            )
         }
     }
 }
