@@ -26,11 +26,11 @@ class StoredNumberRepository(
     fun allowedPrefixEntries(): List<StoredNumberEntry> =
         dao.entriesForList(StoredNumberListType.ALLOWED_PREFIX)
 
-    fun upsertBlockedNumber(rawNumber: String): Boolean =
-        upsert(rawNumber, StoredNumberListType.BLOCKED)
+    fun upsertBlockedNumber(rawNumber: String, label: String? = null): Boolean =
+        upsert(rawNumber, StoredNumberListType.BLOCKED, label)
 
-    fun upsertAllowedNumber(rawNumber: String): Boolean =
-        upsert(rawNumber, StoredNumberListType.ALLOWED)
+    fun upsertAllowedNumber(rawNumber: String, label: String? = null): Boolean =
+        upsert(rawNumber, StoredNumberListType.ALLOWED, label)
 
     fun upsertBlockedPrefix(rawPrefix: String): Boolean =
         upsert(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
@@ -58,7 +58,7 @@ class StoredNumberRepository(
         delete(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
     }
 
-    private fun upsert(rawNumber: String, listType: String): Boolean {
+    private fun upsert(rawNumber: String, listType: String, label: String? = null): Boolean {
         val normalized = normalizedOrNull(rawNumber) ?: return false
         dao.upsert(
             StoredNumberEntry(
@@ -66,6 +66,7 @@ class StoredNumberRepository(
                 normalizedNumber = normalized,
                 displayNumber = rawNumber,
                 createdAtEpochMillis = clock(),
+                label = label?.trim()?.takeIf(String::isNotEmpty),
             )
         )
         return true

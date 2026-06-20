@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
     private fun buildActions(): CallShieldActions = CallShieldActions(
         onRequestRole = ::requestScreeningRole,
         onSubmitBlockedNumber = ::submitBlockedNumber,
+        onSubmitBlockedNumberWithLabel = ::submitBlockedNumberWithLabel,
         onPickBlockedContact = ::pickBlockedContact,
         onBlockScreenedCall = ::blockScreenedCall,
         onAllowScreenedCall = ::allowScreenedCall,
@@ -366,12 +367,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun submitBlockedNumber(rawNumber: String) {
+        submitBlockedNumberWithLabel(rawNumber, null)
+    }
+
+    private fun submitBlockedNumberWithLabel(rawNumber: String, label: String?) {
         val entryBeingEdited = editingBlockedNumber
         databaseExecutor.execute {
             if (entryBeingEdited != null) {
                 storedNumberRepository.deleteBlockedEntry(entryBeingEdited)
             }
-            val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
+            val saved = storedNumberRepository.upsertBlockedNumber(rawNumber, label)
             runOnUiThread {
                 editingBlockedNumber = null
                 showMessage(if (saved) {

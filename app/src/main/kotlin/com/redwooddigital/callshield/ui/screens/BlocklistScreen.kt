@@ -23,13 +23,17 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -64,6 +68,9 @@ fun BlocklistScreen(
             .filter { it.normalizedNumber != null && it.normalizedNumber !in blockedNumbers }
             .take(3)
     }
+    var labelText by remember(editing?.normalizedNumber) {
+        mutableStateOf(editing?.label.orEmpty())
+    }
 
     ScreenScaffold(modifier = modifier) {
         SectionCard(
@@ -71,11 +78,25 @@ fun BlocklistScreen(
             subtitle = "Paste, type, or pick a contact. If your contacts look empty, paste or type still works.",
             icon = Icons.Filled.Clear,
         ) {
+            OutlinedTextField(
+                value = labelText,
+                onValueChange = { labelText = it },
+                label = { Text("Label or note") },
+                placeholder = { Text("Scam - car warranty") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            )
             NumberEntryField(
                 label = "Phone number",
                 placeholder = "(555) 123-4567",
                 buttonText = if (editing != null) "Save number" else "Block this number",
-                onSubmit = actions.onSubmitBlockedNumber,
+                onSubmit = { raw ->
+                    actions.onSubmitBlockedNumberWithLabel(raw, labelText)
+                    if (editing == null) labelText = ""
+                },
                 initialValue = editing?.let { it.displayNumber.ifBlank { it.normalizedNumber } } ?: "",
                 resetKey = editing?.normalizedNumber ?: "new",
                 secondaryButtonText = if (editing != null) "Cancel" else null,
@@ -190,7 +211,7 @@ private fun SwipeToRemoveNumberRow(
     ) {
         NumberRow(
             number = number,
-            secondary = entry.normalizedNumber.takeIf { it != entry.displayNumber },
+            secondary = secondaryLine(entry),
             onEdit = onEdit,
             onRemove = onRemove,
         )
@@ -248,6 +269,12 @@ private fun numberCountLabel(count: Int): String =
         1 -> "1 number blocked"
         else -> "$count numbers blocked"
     }
+
+private fun secondaryLine(entry: StoredNumberEntry): String? =
+    listOfNotNull(
+        entry.label?.takeIf { it.isNotBlank() },
+        entry.normalizedNumber.takeIf { it != entry.displayNumber },
+    ).joinToString(" - ").takeIf { it.isNotBlank() }
 
 private fun recentCallCopy(decision: String): String =
     when (decision) {

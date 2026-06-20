@@ -18,4 +18,6 @@ data class StoredNumberEntry(
     val displayNumber: String,
     @ColumnInfo(name = "created_at_epoch_millis")
     val createdAtEpochMillis: Long,
+    @ColumnInfo(name = "label")
+    val label: String? = null,
 )

@@ -52,6 +52,7 @@ data class CallShieldMessage(
 class CallShieldActions(
     val onRequestRole: () -> Unit,
     val onSubmitBlockedNumber: (String) -> Unit,
+    val onSubmitBlockedNumberWithLabel: (String, String?) -> Unit,
     val onPickBlockedContact: () -> Unit,
     val onBlockScreenedCall: (ScreenedCallLogEntry) -> Unit,
     val onAllowScreenedCall: (ScreenedCallLogEntry) -> Unit,

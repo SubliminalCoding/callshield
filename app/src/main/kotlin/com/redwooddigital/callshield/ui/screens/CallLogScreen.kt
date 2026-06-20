@@ -52,6 +52,15 @@ fun CallLogScreen(
     val allowedNumbers = remember(state.allowedEntries) {
         state.allowedEntries.map { it.normalizedNumber }.toSet()
     }
+    val labelsByNumber = remember(state.blockedEntries, state.allowedEntries) {
+        (state.blockedEntries + state.allowedEntries)
+            .mapNotNull { entry ->
+                entry.label
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { entry.normalizedNumber to it }
+            }
+            .toMap()
+    }
     ScreenScaffold(modifier = modifier) {
         SectionCard(
             title = "Recent calls",
@@ -83,6 +92,7 @@ fun CallLogScreen(
                                 timestamp = formatter.format(Date(entry.screenedAtEpochMillis)),
                                 isBlocked = entry.normalizedNumber in blockedNumbers,
                                 isAllowed = entry.normalizedNumber in allowedNumbers,
+                                savedLabel = entry.normalizedNumber?.let(labelsByNumber::get),
                                 onBlock = { actions.onBlockScreenedCall(entry) },
                                 onAllow = { actions.onAllowScreenedCall(entry) },
                             )
@@ -100,6 +110,7 @@ private fun CallLogRow(
     timestamp: String,
     isBlocked: Boolean,
     isAllowed: Boolean,
+    savedLabel: String?,
     onBlock: () -> Unit,
     onAllow: () -> Unit,
 ) {
@@ -134,6 +145,15 @@ private fun CallLogRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     CallLogMeta(timestamp = timestamp, decision = decisionLabel(entry))
+                    if (!savedLabel.isNullOrBlank()) {
+                        Text(
+                            text = savedLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 CallDispositionPill(decision = entry.decision)
             }

@@ -26,6 +26,22 @@ class StoredNumberRepositoryTest {
     }
 
     @Test
+    fun upsertBlockedNumberStoresTrimmedLabel() {
+        assertTrue(repository.upsertBlockedNumber("+1 (555) 123-4567", label = " scam warranty "))
+
+        val entry = repository.blockedEntries().single()
+        assertEquals("scam warranty", entry.label)
+    }
+
+    @Test
+    fun upsertBlockedNumberClearsBlankLabel() {
+        assertTrue(repository.upsertBlockedNumber("+1 (555) 123-4567", label = " "))
+
+        val entry = repository.blockedEntries().single()
+        assertEquals(null, entry.label)
+    }
+
+    @Test
     fun upsertPrefixesStoresSeparateRuleSets() {
         assertTrue(repository.upsertBlockedPrefix("+44"))
         assertTrue(repository.upsertAllowedPrefix("+4420"))
