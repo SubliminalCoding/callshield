@@ -18,6 +18,6 @@ object CommunityBlocklistParser {
             .map { it.substringBefore('#') }        // strip whole-line and trailing comments
             .map { it.substringBefore(',').trim() } // keep the first column if CSV
             .map { BlockDecider.normalize(it) }
-            .filter { it.isNotEmpty() }
+            .filter { BlockDecider.digitsOnly(it).isNotEmpty() }
             .toSet()
 }

@@ -59,6 +59,19 @@ class CommunityBlocklistParserTest {
     }
 
     @Test
+    fun dropsDigitlessEntries() {
+        val parsed = CommunityBlocklistParser.parse(
+            """
+            +
+            ++ # bad entry
+            +15551234567
+            """.trimIndent()
+        )
+
+        assertEquals(setOf("+15551234567"), parsed)
+    }
+
+    @Test
     fun deduplicatesEquivalentlyFormattedNumbers() {
         val parsed = CommunityBlocklistParser.parse(
             """
