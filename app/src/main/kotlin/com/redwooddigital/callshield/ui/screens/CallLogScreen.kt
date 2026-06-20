@@ -3,12 +3,9 @@ package com.redwooddigital.callshield.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
@@ -27,6 +24,7 @@ import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.PrimaryButton
+import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.SecondaryButton
 import java.text.DateFormat
@@ -45,17 +43,11 @@ fun CallLogScreen(
     val allowedNumbers = remember(state.allowedEntries) {
         state.allowedEntries.map { it.normalizedNumber }.toSet()
     }
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    ScreenScaffold(modifier = modifier) {
         SectionCard(
-            title = "Recent screened calls",
+            title = "Recent calls",
             subtitle = if (state.screenedCalls.isEmpty()) {
-                "Nothing screened yet"
+                "Waiting for the first handled call"
             } else {
                 "Latest ${state.screenedCalls.size} call${if (state.screenedCalls.size == 1) "" else "s"}"
             },
@@ -128,22 +120,36 @@ private fun CallLogRow(
                 }
             }
             if (savable) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SecondaryButton(
-                        text = if (isAllowed) "Allowed" else "Allow",
-                        onClick = onAllow,
-                        enabled = !isAllowed,
-                        modifier = Modifier.weight(1f),
-                    )
-                    PrimaryButton(
-                        text = if (isBlocked) "Blocked" else "Block",
-                        onClick = onBlock,
-                        enabled = !isBlocked,
-                        modifier = Modifier.weight(1f),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SecondaryButton(
+                            text = if (isAllowed) "Allowed" else "Allow",
+                            onClick = onAllow,
+                            enabled = !isAllowed,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PrimaryButton(
+                            text = if (isBlocked) "Blocked" else "Block",
+                            onClick = onBlock,
+                            enabled = !isBlocked,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    val savedMessage = when {
+                        isAllowed -> "This number is already on your allow list."
+                        isBlocked -> "This number is already on your blocklist."
+                        else -> null
+                    }
+                    if (savedMessage != null) {
+                        Text(
+                            text = savedMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             } else {
                 Text(

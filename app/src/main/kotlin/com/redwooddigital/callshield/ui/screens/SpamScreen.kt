@@ -2,12 +2,9 @@ package com.redwooddigital.callshield.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -31,6 +28,7 @@ import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
 import com.redwooddigital.callshield.ui.components.NumberRow
 import com.redwooddigital.callshield.ui.components.PrimaryButton
+import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.ToggleCard
 
@@ -40,13 +38,7 @@ fun SpamScreen(
     actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    ScreenScaffold(modifier = modifier) {
         SectionCard(
             title = "Spam rules",
             subtitle = "Stop suspicious calls before they interrupt you.",

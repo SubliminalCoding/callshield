@@ -1,24 +1,17 @@
 package com.redwooddigital.callshield.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
-import com.redwooddigital.callshield.ui.components.PrimaryButton
+import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.components.StatusHero
 
 @Composable
 fun SetupScreen(
@@ -26,34 +19,24 @@ fun SetupScreen(
     actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        SectionCard(
-            title = state.role.title,
-            icon = if (state.roleIsHeld) Icons.Filled.CheckCircle else Icons.Filled.Lock,
-        ) {
-            Text(
-                text = state.role.body,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Column(modifier = Modifier.padding(top = 16.dp)) {
-                PrimaryButton(
-                    text = state.role.actionText,
-                    onClick = actions.onRequestRole,
-                    enabled = state.role.actionEnabled,
-                )
-            }
-        }
+    ScreenScaffold(modifier = modifier) {
+        StatusHero(
+            isProtected = state.roleIsHeld,
+            blockedCount = state.blockedCount,
+            headline = state.role.title,
+            supportingText = state.role.body,
+            actionText = if (!state.roleIsHeld && state.role.actionEnabled) state.role.actionText else null,
+            onAction = if (!state.roleIsHeld && state.role.actionEnabled) actions.onRequestRole else null,
+        )
 
         SectionCard(
             title = "Profile coverage",
-            icon = Icons.Filled.Info,
+            subtitle = if (state.roleIsHeld) {
+                "This profile is protected while it is open."
+            } else {
+                "Turn on each profile where you answer calls."
+            },
+            icon = if (state.roleIsHeld) Icons.Filled.CheckCircle else Icons.Filled.Info,
         ) {
             Text(
                 text = state.role.profileGuidance,

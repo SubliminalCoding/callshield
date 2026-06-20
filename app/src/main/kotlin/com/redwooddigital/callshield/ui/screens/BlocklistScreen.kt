@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
@@ -40,6 +38,7 @@ import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
 import com.redwooddigital.callshield.ui.components.NumberRow
 import com.redwooddigital.callshield.ui.components.PrimaryButton
+import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,22 +58,16 @@ fun BlocklistScreen(
             .take(3)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    ScreenScaffold(modifier = modifier) {
         SectionCard(
             title = if (editing != null) "Edit blocked number" else "Block a number",
-            subtitle = "Paste, type, or pick a contact. If Contact Scopes show no contacts, paste or type still works.",
+            subtitle = "Paste, type, or pick a contact. If your contacts look empty, paste or type still works.",
             icon = Icons.Filled.Clear,
         ) {
             NumberEntryField(
                 label = "Phone number",
-                placeholder = "+1 555 123 4567",
-                buttonText = if (editing != null) "Save" else "Add to blocklist",
+                placeholder = "(555) 123-4567",
+                buttonText = if (editing != null) "Save number" else "Block this number",
                 onSubmit = actions.onSubmitBlockedNumber,
                 initialValue = editing?.let { it.displayNumber.ifBlank { it.normalizedNumber } } ?: "",
                 resetKey = editing?.normalizedNumber ?: "new",
@@ -88,7 +81,7 @@ fun BlocklistScreen(
         if (recentBlockableCalls.isNotEmpty()) {
             SectionCard(
                 title = "Block from recent calls",
-                subtitle = "One tap adds a screened caller to the blocklist.",
+                subtitle = "One tap blocks a caller CallShield has already handled.",
                 icon = Icons.Filled.Phone,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
