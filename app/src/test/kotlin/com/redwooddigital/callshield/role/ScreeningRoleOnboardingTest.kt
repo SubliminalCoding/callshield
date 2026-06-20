@@ -16,8 +16,8 @@ class ScreeningRoleOnboardingTest {
             )
         )
 
-        assertEquals("Call screening is active", ui.title)
-        assertEquals("Screening is on", ui.actionText)
+        assertEquals("CallShield is on", ui.title)
+        assertEquals("On", ui.actionText)
         assertFalse(ui.actionEnabled)
         assertGrapheneOsProfileGuidance(ui)
     }
@@ -32,8 +32,8 @@ class ScreeningRoleOnboardingTest {
             )
         )
 
-        assertEquals("Call screening is off", ui.title)
-        assertEquals("Turn on screening", ui.actionText)
+        assertEquals("Turn on CallShield", ui.title)
+        assertEquals("Turn on", ui.actionText)
         assertTrue(ui.actionEnabled)
         assertGrapheneOsProfileGuidance(ui)
     }
@@ -48,8 +48,8 @@ class ScreeningRoleOnboardingTest {
             )
         )
 
-        assertEquals("Call screening is off", ui.title)
-        assertEquals("Request again", ui.actionText)
+        assertEquals("CallShield is off", ui.title)
+        assertEquals("Try again", ui.actionText)
         assertTrue(ui.actionEnabled)
         assertGrapheneOsProfileGuidance(ui)
     }
@@ -64,8 +64,8 @@ class ScreeningRoleOnboardingTest {
             )
         )
 
-        assertEquals("Call screening unavailable", ui.title)
-        assertEquals("Unavailable here", ui.actionText)
+        assertEquals("Call protection is unavailable here", ui.title)
+        assertEquals("Unavailable", ui.actionText)
         assertFalse(ui.actionEnabled)
         assertGrapheneOsProfileGuidance(ui)
     }
@@ -73,7 +73,7 @@ class ScreeningRoleOnboardingTest {
     private fun assertGrapheneOsProfileGuidance(ui: ScreeningRoleUi) {
         assertTrue(ui.profileGuidance.contains("owner profile"))
         assertTrue(ui.profileGuidance.contains("secondary profile"))
-        assertTrue(ui.profileGuidance.contains("profile currently on screen"))
-        assertTrue(ui.profileGuidance.contains("secondary profile in the background will not screen"))
+        assertTrue(ui.profileGuidance.contains("foreground profile"))
+        assertTrue(ui.profileGuidance.contains("backgrounded secondary profile will not screen"))
     }
 }

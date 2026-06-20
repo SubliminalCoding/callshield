@@ -147,7 +147,7 @@ private fun CallLogRow(
                 }
             } else {
                 Text(
-                    text = "No phone number was available to save.",
+                    text = "This caller didn't share a number, so there's nothing to save.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

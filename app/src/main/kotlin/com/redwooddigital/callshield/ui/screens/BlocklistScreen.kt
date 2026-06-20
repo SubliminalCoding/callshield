@@ -114,7 +114,7 @@ fun BlocklistScreen(
                 EmptyState(
                     icon = Icons.Filled.Clear,
                     title = "No blocked numbers yet",
-                    message = "Add a number above and CallShield will turn away its calls.",
+                    message = "Add a number above and CallShield will stop its calls before they ring.",
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
