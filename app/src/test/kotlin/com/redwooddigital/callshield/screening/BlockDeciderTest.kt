@@ -76,6 +76,38 @@ class BlockDeciderTest {
     }
 
     @Test
+    fun defaultDebugRuleSummaryReportsCountsOnly() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = setOf("+15551234567"),
+                allowedNumbers = setOf("+15557654321"),
+                blockedPrefixes = setOf("+44"),
+                allowedPrefixes = setOf("+4420"),
+                contactsOnlyMode = true,
+                contactNumbers = setOf("+15559876543"),
+            )
+        )
+
+        val summary = BlockDecider.debugRuleSummary()
+
+        assertEquals(
+            "blocked=1 allowed=1 blockedPrefix=1 allowedPrefix=1 contacts=1 contactsOnly=true",
+            summary,
+        )
+        assertFalse(summary.contains("+15551234567"))
+        assertFalse(summary.contains("+15557654321"))
+    }
+
+    @Test
+    fun verboseDebugRuleSummaryIsExplicitOptIn() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+15551234567")))
+
+        val summary = BlockDecider.debugRuleSummary(includeRuleDetails = true)
+
+        assertTrue(summary.contains("blockedRules=[+15551234567]"))
+    }
+
+    @Test
     fun allowlistEntryWinsOverBlockedEntry() {
         BlockDecider.replaceRuleSets(
             ScreeningRuleSets(

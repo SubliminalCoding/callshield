@@ -5,6 +5,7 @@ import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.telecom.Connection
 import android.util.Log
+import com.redwooddigital.callshield.BuildConfig
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 import java.time.LocalDateTime
 
@@ -52,6 +53,10 @@ class CallShieldScreeningService : CallScreeningService() {
         ScreenedCallLogger.recordAsync(this, number, flags, decision.rule)
 
         respondToCall(callDetails, buildResponse(flags))
+
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Loaded rule details | ${BlockDecider.debugRuleSummary(includeRuleDetails = true)}")
+        }
 
         // Posted AFTER responding so it never eats into the 5s screening window.
         // The policy decides whether anything shows; this is a no-op for allowed
