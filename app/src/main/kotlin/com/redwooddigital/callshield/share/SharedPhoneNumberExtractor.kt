@@ -11,7 +11,7 @@ data class SharedPhoneNumber(
 )
 
 object SharedPhoneNumberExtractor {
-    private val candidatePattern = Regex("""(?i)(?:tel:)?\+?\(?[0-9][0-9().\-\s]{6,}[0-9]""")
+    private val candidatePattern = Regex("""(?i)(?:tel:)?\+?\(?[0-9][0-9().\-\t ]{6,}[0-9]""")
 
     fun extract(text: String?): SharedPhoneNumber? {
         if (text.isNullOrBlank()) return null
