@@ -66,6 +66,19 @@ class StoredNumberRepositoryTest {
         assertEquals(emptySet<String>(), repository.currentRuleSets().blockedNumbers)
     }
 
+    @Test
+    fun replaceBlockedEntryRejectsInvalidNumberWithoutDeletingExistingEntry() {
+        repository.upsertBlockedNumber("+1 (555) 123-4567", label = "old block")
+        val existing = repository.blockedEntries().single()
+
+        assertFalse(repository.replaceBlockedEntry(existing, " --- ", label = "bad edit"))
+
+        val entries = repository.blockedEntries()
+        assertEquals(1, entries.size)
+        assertEquals("+15551234567", entries.single().normalizedNumber)
+        assertEquals("old block", entries.single().label)
+    }
+
     private class FakeStoredNumberDao : StoredNumberDao {
         private val entries = mutableMapOf<Pair<String, String>, StoredNumberEntry>()
 

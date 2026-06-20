@@ -46,6 +46,21 @@ class StoredNumberRepository(
         dao.deleteByNumber(StoredNumberListType.BLOCKED, entry.normalizedNumber)
     }
 
+    fun replaceBlockedEntry(entry: StoredNumberEntry, rawNumber: String, label: String? = null): Boolean {
+        val normalized = normalizedOrNull(rawNumber) ?: return false
+        dao.deleteByNumber(StoredNumberListType.BLOCKED, entry.normalizedNumber)
+        dao.upsert(
+            StoredNumberEntry(
+                listType = StoredNumberListType.BLOCKED,
+                normalizedNumber = normalized,
+                displayNumber = rawNumber,
+                createdAtEpochMillis = clock(),
+                label = label?.trim()?.takeIf(String::isNotEmpty),
+            )
+        )
+        return true
+    }
+
     fun deleteAllowedNumber(rawNumber: String) {
         delete(rawNumber, StoredNumberListType.ALLOWED)
     }
