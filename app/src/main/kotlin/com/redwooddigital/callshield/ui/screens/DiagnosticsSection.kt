@@ -80,7 +80,17 @@ fun DiagnosticsSection(
 
     val contactsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { refreshTick++ }
+    ) { granted ->
+        // Re-read the status row AND, on a fresh grant, reload screening rules so
+        // saved-contact screening picks up the now-visible contacts this session
+        // instead of staying stale until the next resume (callshield-1n2).
+        onDiagnosticsContactsResult(
+            granted = granted,
+            bumpStatus = { refreshTick++ },
+            refreshScreeningRules = { ScreeningRulesRefresher.refreshBlocking(context) },
+            refreshState = actions.onRefreshState,
+        )
+    }
     val notificationsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { refreshTick++ }
