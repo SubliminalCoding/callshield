@@ -102,6 +102,20 @@ fun SpamScreen(
             )
         }
 
+        SectionCard(
+            title = "Block moments",
+            subtitle = "A brief confirmation when you stop a caller.",
+            icon = Icons.Filled.CheckCircle,
+        ) {
+            ToggleCard(
+                title = "Use haptic feedback",
+                description = "Give a short vibration when you add a caller to the blocklist.",
+                checked = state.blockWinHapticsEnabled,
+                onCheckedChange = actions.onToggleBlockWinHaptics,
+                icon = Icons.Filled.CheckCircle,
+            )
+        }
+
         OwnNumberCard(state, actions)
 
         SectionCard(

@@ -38,8 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
+import com.redwooddigital.callshield.ui.BlockWinMoment
+import com.redwooddigital.callshield.ui.BlockWinMomentTrigger
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.components.BlockWinMomentOverlay
 import com.redwooddigital.callshield.ui.components.EmptyBlocklistIllustration
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
@@ -59,6 +62,12 @@ fun BlocklistScreen(
 ) {
     val motion = CallShieldTheme.motion
     val editing = state.editingNumber
+    var nextWinMomentId by remember { mutableStateOf(0L) }
+    var winMoment by remember { mutableStateOf<BlockWinMoment?>(null) }
+    fun celebrate(trigger: BlockWinMomentTrigger) {
+        nextWinMomentId += 1
+        winMoment = BlockWinMoment(id = nextWinMomentId, trigger = trigger)
+    }
     val blockedNumbers = remember(state.blockedEntries) {
         state.blockedEntries.map { it.normalizedNumber }.toSet()
     }
@@ -71,7 +80,8 @@ fun BlocklistScreen(
         mutableStateOf(editing?.label.orEmpty())
     }
 
-    ScreenScaffold(modifier = modifier) {
+    Box(modifier = modifier) {
+        ScreenScaffold(modifier = Modifier.fillMaxSize()) {
         SectionCard(
             title = if (editing != null) "Edit blocked number" else "Block a number",
             subtitle = "Paste, type, or pick a contact. If your contacts look empty, paste or type still works.",
@@ -94,7 +104,10 @@ fun BlocklistScreen(
                 buttonText = if (editing != null) "Save number" else "Block this number",
                 onSubmit = { raw ->
                     actions.onSubmitBlockedNumberWithLabel(raw, labelText)
-                    if (editing == null) labelText = ""
+                    if (editing == null) {
+                        celebrate(BlockWinMomentTrigger.NEW_BLOCKED_NUMBER)
+                        labelText = ""
+                    }
                 },
                 initialValue = editing?.let { it.displayNumber.ifBlank { it.normalizedNumber } } ?: "",
                 resetKey = editing?.normalizedNumber ?: "new",
@@ -119,6 +132,7 @@ fun BlocklistScreen(
                                 actions.onSubmitBlockedNumber(
                                     entry.normalizedNumber ?: entry.rawNumber.orEmpty(),
                                 )
+                                celebrate(BlockWinMomentTrigger.RECENT_CALL_BLOCKED)
                             },
                         )
                     }
@@ -157,6 +171,14 @@ fun BlocklistScreen(
                 }
             }
         }
+        }
+        BlockWinMomentOverlay(
+            moment = winMoment,
+            hapticsEnabled = state.blockWinHapticsEnabled,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 18.dp, start = 16.dp, end = 16.dp),
+        )
     }
 }
 

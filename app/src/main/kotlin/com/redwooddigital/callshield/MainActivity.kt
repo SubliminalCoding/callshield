@@ -164,6 +164,11 @@ class MainActivity : ComponentActivity() {
             if (checked) maybeRequestNotificationsPermission()
             refresh()
         },
+        onToggleBlockWinHaptics = { checked ->
+            setBlockWinHapticsEnabled(checked)
+            showMessage(if (checked) "Block haptics turned on." else "Block haptics turned off.")
+            refresh()
+        },
         onRequestContactsForScreening = ::requestContactsForScreening,
         onRequestNotificationsPermission = ::requestNotificationsPermission,
         onRequestBatteryOptimizationExemption = ::requestBatteryOptimizationExemption,
@@ -249,6 +254,7 @@ class MainActivity : ComponentActivity() {
                     screenedCalls = log.take(20),
                     statsCalls = log,
                     blockedCount = blockedCount,
+                    blockWinHapticsEnabled = blockWinHapticsEnabled(),
                     editingNumber = editing,
                     showOnboarding = shouldShowOnboarding(),
                     diagnostics = DiagnosticsUiState(
@@ -567,6 +573,17 @@ class MainActivity : ComponentActivity() {
     private fun shouldShowOnboarding(): Boolean =
         !getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_ONBOARDING_SEEN, false)
 
+    private fun blockWinHapticsEnabled(): Boolean =
+        getSharedPreferences(UI_PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(KEY_BLOCK_WIN_HAPTICS_ENABLED, true)
+
+    private fun setBlockWinHapticsEnabled(enabled: Boolean) {
+        getSharedPreferences(UI_PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_BLOCK_WIN_HAPTICS_ENABLED, enabled)
+            .apply()
+    }
+
     private fun finishOnboarding() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .edit()
@@ -582,6 +599,8 @@ class MainActivity : ComponentActivity() {
         private const val REQUEST_POST_NOTIFICATIONS = 4
         private const val PREFS_NAME = "callshield_onboarding"
         private const val KEY_ONBOARDING_SEEN = "seen"
+        private const val UI_PREFS_NAME = "callshield_ui_preferences"
+        private const val KEY_BLOCK_WIN_HAPTICS_ENABLED = "block_win_haptics_enabled"
 
         private val BLOCKED_DECISIONS = setOf(
             ScreenedCallLogPolicy.DECISION_REJECTED,
