@@ -26,7 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.screening.QuietHoursPolicy
@@ -443,7 +445,10 @@ private fun PrefixList(
 
 @Composable
 private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) {
-    var text by remember(state.settings.ownNumber) { mutableStateOf(state.settings.ownNumber) }
+    var text by remember(state.settings.ownNumber) {
+        val display = PhoneNumberEntryFormatter.formatForEditing(state.settings.ownNumber)
+        mutableStateOf(TextFieldValue(display, selection = TextRange(display.length)))
+    }
     var error by remember(state.settings.ownNumber) { mutableStateOf<String?>(null) }
 
     SectionCard(
@@ -454,7 +459,8 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
         OutlinedTextField(
             value = text,
             onValueChange = {
-                text = PhoneNumberEntryFormatter.formatForEditing(it)
+                val display = PhoneNumberEntryFormatter.formatForEditing(it.text)
+                text = TextFieldValue(display, selection = TextRange(display.length))
                 error = null
             },
             label = { Text("Your phone number") },
@@ -470,7 +476,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
             PrimaryButton(
                 text = "Save your number",
                 onClick = {
-                    val raw = PhoneNumberEntryFormatter.valueForSubmit(text)
+                    val raw = PhoneNumberEntryFormatter.valueForSubmit(text.text)
                     if (raw.isNotBlank() && StoredNumberInput.normalizedOrNull(raw) == null) {
                         error = "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code."
                         return@PrimaryButton

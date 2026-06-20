@@ -17,7 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
@@ -46,9 +48,17 @@ fun NumberEntryField(
     formatInput: (String) -> String = PhoneNumberEntryFormatter::formatForEditing,
     valueForSubmit: (String) -> String = PhoneNumberEntryFormatter::valueForSubmit,
 ) {
-    var text by remember(resetKey) {
-        mutableStateOf(formatInput(initialValue))
+    // Use TextFieldValue (not a bare String) so we control the cursor. After the
+    // as-you-type formatter inserts "(", ")", spaces or "-", a String field would
+    // leave the cursor at a stale index and the next digit would land mid-string,
+    // scrambling the order. We pin the caret to the end after every reformat,
+    // which is correct for sequential phone entry.
+    fun formatted(raw: String): TextFieldValue {
+        val display = formatInput(raw)
+        return TextFieldValue(text = display, selection = TextRange(display.length))
     }
+
+    var text by remember(resetKey) { mutableStateOf(formatted(initialValue)) }
     var error by remember(resetKey) { mutableStateOf<String?>(null) }
     val clipboardManager = LocalClipboardManager.current
 
@@ -56,7 +66,7 @@ fun NumberEntryField(
         OutlinedTextField(
             value = text,
             onValueChange = {
-                text = formatInput(it)
+                text = formatted(it.text)
                 error = null
             },
             label = { Text(label) },
@@ -81,7 +91,7 @@ fun NumberEntryField(
                             if (pasted.isBlank()) {
                                 error = "Nothing is copied yet."
                             } else {
-                                text = formatInput(pasted)
+                                text = formatted(pasted)
                                 error = null
                             }
                         },
@@ -105,14 +115,14 @@ fun NumberEntryField(
             PrimaryButton(
                 text = buttonText,
                 onClick = {
-                    val raw = valueForSubmit(text)
+                    val raw = valueForSubmit(text.text)
                     if (StoredNumberInput.normalizedOrNull(raw) == null) {
                         error = errorText
                         return@PrimaryButton
                     }
                     error = null
                     onSubmit(raw)
-                    text = ""
+                    text = formatted("")
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -121,7 +131,7 @@ fun NumberEntryField(
                     text = secondaryButtonText,
                     onClick = {
                         error = null
-                        text = ""
+                        text = formatted("")
                         onSecondary()
                     },
                 )
