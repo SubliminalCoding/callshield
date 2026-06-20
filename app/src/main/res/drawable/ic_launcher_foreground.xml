@@ -5,12 +5,20 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
+        android:fillColor="#4C1D95"
+        android:fillAlpha="0.46"
+        android:pathData="M16,22 C25,12 38,7 54,7 C70,7 83,12 92,22 C100,31 104,42 104,55 C104,69 99,81 90,91 C80,101 68,106 54,106 C40,106 28,101 18,91 C9,81 4,69 4,55 C4,42 8,31 16,22 Z" />
+    <path
         android:fillColor="@color/callshield_icon_foreground"
-        android:pathData="M54,16 L82,27 L82,49 C82,66 70,80 54,88 C38,80 26,66 26,49 L26,27 Z" />
+        android:pathData="M54,14 L84,25 L84,49 C84,67 72,82 54,91 C36,82 24,67 24,49 L24,25 Z" />
+    <path
+        android:fillColor="#EDE4FF"
+        android:pathData="M54,25 L74,33 L74,49 C74,61 66,71 54,78 C42,71 34,61 34,49 L34,33 Z" />
+    <path
+        android:fillColor="@color/callshield_accent_dark"
+        android:fillAlpha="0.18"
+        android:pathData="M54,33 L66,38 L66,48 C66,56 61,63 54,68 C47,63 42,56 42,48 L42,38 Z" />
     <path
         android:fillColor="@color/callshield_icon_signal"
-        android:pathData="M54,28 L72,35 L72,49 C72,61 64,70 54,76 C44,70 36,61 36,49 L36,35 Z" />
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M52,61 L41,50 L47,44 L52,49 L64,37 L70,43 Z" />
+        android:pathData="M52,61 L40,49 L47,42 L52,47 L65,34 L72,41 Z" />
 </vector>
