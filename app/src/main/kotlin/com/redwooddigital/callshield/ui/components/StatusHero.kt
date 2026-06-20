@@ -58,9 +58,9 @@ fun StatusHero(
     val stateWord = if (isProtected) "PROTECTED" else "PAUSED"
     val title = headline ?: if (isProtected) "You're protected" else "Protection paused"
     val support = supportingText ?: if (isProtected) {
-        "CallShield is screening incoming calls in this profile."
+        "CallShield is checking incoming calls in this profile."
     } else {
-        "Turn on call screening so CallShield can block calls here."
+        "Turn on CallShield so it can block calls here."
     }
     val countLabel = "$blockedCount call${if (blockedCount == 1) "" else "s"} blocked"
     val indicatorText = if (isProtected) "Active in this profile" else "Setup needed"

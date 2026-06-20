@@ -41,9 +41,9 @@ fun OnboardingScreen(
             blockedCount = state.blockedCount,
             headline = "Welcome to CallShield",
             supportingText = if (state.roleIsHeld) {
-                "CallShield is ready in this profile. Add numbers and rules whenever you want tighter control."
+                "CallShield is ready in this profile. Add numbers and protections whenever you want tighter control."
             } else {
-                "Block unwanted callers on this phone, privately and offline, after one Android setup step."
+                "Block unwanted callers on this phone, privately and offline, after one Android prompt."
             },
             actionText = if (state.roleIsHeld) "Start using CallShield" else state.role.actionText,
             actionEnabled = state.roleIsHeld || state.role.actionEnabled,
@@ -57,12 +57,12 @@ fun OnboardingScreen(
         )
 
         SectionCard(
-            title = "What it does",
+            title = "What CallShield does",
             subtitle = "CallShield checks incoming calls before they ring.",
             icon = Icons.Filled.Lock,
         ) {
             Text(
-                text = "Your blocklist and spam rules stay on this phone. No network is needed for everyday blocking.",
+                text = "Your blocklist and spam protections stay on this phone. No network is needed for everyday blocking.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -74,15 +74,15 @@ fun OnboardingScreen(
             icon = Icons.Filled.Person,
         ) {
             Text(
-                text = "On GrapheneOS, call screening works only in the profile currently on screen. Install CallShield and turn on screening in both owner and secondary profiles if you use both.",
+                text = "On GrapheneOS, call protection works only in the profile currently on screen. Install CallShield and turn it on in both owner and secondary profiles if you use both.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         SectionCard(
-            title = if (state.roleIsHeld) "Setup complete" else "Turn on screening",
-            subtitle = if (state.roleIsHeld) "You can start using CallShield now." else "Android will ask you to let CallShield screen calls.",
+            title = if (state.roleIsHeld) "Setup complete" else "Turn on call protection",
+            subtitle = if (state.roleIsHeld) "You can start using CallShield now." else "Android will ask you to let CallShield check incoming calls.",
             icon = if (state.roleIsHeld) Icons.Filled.CheckCircle else Icons.Filled.Lock,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

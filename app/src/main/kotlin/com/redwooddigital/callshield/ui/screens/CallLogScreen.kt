@@ -64,8 +64,8 @@ fun CallLogScreen(
             if (state.screenedCalls.isEmpty()) {
                 EmptyState(
                     icon = Icons.Filled.Phone,
-                    title = "No screened calls yet",
-                    message = "When CallShield handles an incoming call, you'll see it here.",
+                    title = "No calls handled yet",
+                    message = "When CallShield checks an incoming call, it will appear here.",
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -177,7 +177,7 @@ private fun ruleLabel(rule: String): String =
     when (rule) {
         com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.RULE_NUMBER_LIST ->
             "blocked number"
-        "prefix" -> "number range"
+        "prefix" -> "area or country code"
         "withheld" -> "hidden caller"
         "neighbor_spoof" -> "lookalike local number"
         "failed_verification" -> "failed caller check"

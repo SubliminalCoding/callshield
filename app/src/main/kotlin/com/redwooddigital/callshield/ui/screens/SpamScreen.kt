@@ -49,13 +49,13 @@ fun SpamScreen(
     ) {
         SectionCard(
             title = "Spam rules",
-            subtitle = "Turn away suspicious calls before they interrupt you.",
+            subtitle = "Stop suspicious calls before they interrupt you.",
             icon = Icons.Filled.Warning,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ToggleCard(
-                    title = "Block numbers that fail caller checks",
-                    description = "Block calls when the phone network says the caller ID did not check out.",
+                    title = "Block failed caller checks",
+                    description = "Block calls when the phone network says the caller ID failed its check.",
                     checked = state.settings.autoBlockFailedVerification,
                     onCheckedChange = actions.onToggleFailedVerification,
                     icon = Icons.Filled.Warning,
@@ -80,46 +80,46 @@ fun SpamScreen(
         OwnNumberCard(state, actions)
 
         SectionCard(
-            title = "Blocked number ranges",
+            title = "Blocked area and country codes",
             subtitle = "Block a whole country code, area code, or business range.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
-                label = "Number range to block",
+                label = "Code or range to block",
                 placeholder = "+44",
-                buttonText = "Block range",
+                buttonText = "Block code",
                 onSubmit = actions.onAddBlockedPrefix,
-                errorText = "Enter a range like +44 or +1 555.",
+                errorText = "Enter an area or country code like +44 or +1 555.",
                 formatInput = { it },
                 valueForSubmit = { it.trim() },
             )
             PrefixList(
                 entries = state.blockedPrefixEntries,
                 actions = actions,
-                emptyTitle = "No blocked ranges yet",
+                emptyTitle = "No blocked codes yet",
                 emptyMessage = "Add a country code, area code, or range above when one keeps bothering you.",
             )
         }
 
         SectionCard(
-            title = "Always allowed ranges",
-            subtitle = "Let trusted ranges ring, even when a broader rule would block them.",
+            title = "Always allowed codes",
+            subtitle = "Let trusted country codes, area codes, or ranges ring normally.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
-                label = "Number range to allow",
+                label = "Code or range to allow",
                 placeholder = "+44 20",
-                buttonText = "Allow range",
+                buttonText = "Allow code",
                 onSubmit = actions.onAddAllowedPrefix,
-                errorText = "Enter a range like +44 or +1 555.",
+                errorText = "Enter an area or country code like +44 or +1 555.",
                 formatInput = { it },
                 valueForSubmit = { it.trim() },
             )
             PrefixList(
                 entries = state.allowedPrefixEntries,
                 actions = actions,
-                emptyTitle = "No allowed ranges yet",
-                emptyMessage = "Add a trusted range when you want those calls to ring normally.",
+                emptyTitle = "No allowed codes yet",
+                emptyMessage = "Add a trusted code or range when you want those calls to ring normally.",
             )
         }
     }
@@ -161,7 +161,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
 
     SectionCard(
         title = "Your number",
-        subtitle = "Optional. Saved on this phone to spot local lookalike calls.",
+        subtitle = "Optional. Saved only on this phone to spot lookalike local calls.",
         icon = Icons.Filled.Person,
     ) {
         OutlinedTextField(
@@ -185,7 +185,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
                 onClick = {
                     val raw = PhoneNumberEntryFormatter.valueForSubmit(text)
                     if (raw.isNotBlank() && StoredNumberInput.normalizedOrNull(raw) == null) {
-                        error = "Enter a phone number like (555) 123-4567, or add a country code."
+                        error = "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code."
                         return@PrimaryButton
                     }
                     error = null
