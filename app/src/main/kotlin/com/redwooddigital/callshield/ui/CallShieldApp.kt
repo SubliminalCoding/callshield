@@ -1,0 +1,125 @@
+package com.redwooddigital.callshield.ui
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.redwooddigital.callshield.ui.screens.BlocklistScreen
+import com.redwooddigital.callshield.ui.screens.CallLogScreen
+import com.redwooddigital.callshield.ui.screens.HomeScreen
+import com.redwooddigital.callshield.ui.screens.SetupScreen
+import com.redwooddigital.callshield.ui.screens.SpamScreen
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
+
+private enum class Destination(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Filled.Home),
+    BLOCKLIST("Blocklist", Icons.Filled.Clear),
+    SPAM("Spam", Icons.Filled.Warning),
+    CALL_LOG("Call log", Icons.Filled.Phone),
+    SETUP("Setup", Icons.Filled.Settings),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CallShieldApp(
+    state: CallShieldUiState,
+    actions: CallShieldActions,
+    message: String?,
+    onMessageShown: () -> Unit,
+) {
+    CallShieldTheme {
+        var current by rememberSaveable { mutableStateOf(Destination.HOME) }
+        val snackbarHostState = remember { SnackbarHostState() }
+
+        LaunchedEffect(message) {
+            if (message != null) {
+                snackbarHostState.showSnackbar(message)
+                onMessageShown()
+            }
+        }
+
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = if (current == Destination.HOME) "CallShield" else current.label,
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
+                )
+            },
+            bottomBar = {
+                NavigationBar {
+                    Destination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = current == destination,
+                            onClick = { current = destination },
+                            icon = {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = destination.label,
+                                )
+                            },
+                            label = { Text(destination.label) },
+                        )
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { innerPadding ->
+            val contentModifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+            when (current) {
+                Destination.HOME -> HomeScreen(
+                    state = state,
+                    actions = actions,
+                    onOpenSetup = { current = Destination.SETUP },
+                    modifier = contentModifier,
+                )
+                Destination.BLOCKLIST -> BlocklistScreen(state, actions, contentModifier)
+                Destination.SPAM -> SpamScreen(state, actions, contentModifier)
+                Destination.CALL_LOG -> CallLogScreen(state, contentModifier)
+                Destination.SETUP -> SetupScreen(state, actions, contentModifier)
+            }
+        }
+
+        // When the user taps "edit" on a blocked number from elsewhere, jump to the
+        // Blocklist tab so the prefilled editor is visible.
+        LaunchedEffect(state.editingNumber?.normalizedNumber) {
+            if (state.editingNumber != null && current != Destination.BLOCKLIST) {
+                current = Destination.BLOCKLIST
+            }
+        }
+    }
+}
