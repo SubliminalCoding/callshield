@@ -33,6 +33,7 @@ import com.redwooddigital.callshield.role.ScreeningRoleState
 import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
+import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
 import com.redwooddigital.callshield.ui.DiagnosticsUiState
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldApp
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                 onMessageShown = { message = null },
             )
         }
+        ScreeningRulesRefresher.refreshAsync(this)
         refresh()
         maybeRequestContactsForScreening()
         maybeRequestNotificationsPermission()
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::storedNumberRepository.isInitialized) {
+            ScreeningRulesRefresher.refreshAsync(this)
             refresh()
         }
     }
@@ -342,6 +345,9 @@ class MainActivity : ComponentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CONTACTS_FOR_SCREENING || requestCode == REQUEST_POST_NOTIFICATIONS) {
+            if (requestCode == REQUEST_CONTACTS_FOR_SCREENING) {
+                refreshScreeningRulesBlocking()
+            }
             refresh()
         }
     }
@@ -377,6 +383,7 @@ class MainActivity : ComponentActivity() {
                 storedNumberRepository.deleteBlockedEntry(entryBeingEdited)
             }
             val saved = storedNumberRepository.upsertBlockedNumber(rawNumber, label)
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 editingBlockedNumber = null
                 showMessage(if (saved) {
@@ -392,6 +399,7 @@ class MainActivity : ComponentActivity() {
     private fun removeBlockedNumber(entry: StoredNumberEntry) {
         databaseExecutor.execute {
             storedNumberRepository.deleteBlockedEntry(entry)
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 if (editingBlockedNumber?.normalizedNumber == entry.normalizedNumber) {
                     editingBlockedNumber = null
@@ -415,6 +423,7 @@ class MainActivity : ComponentActivity() {
         databaseExecutor.execute {
             storedNumberRepository.deleteAllowedNumber(number)
             val saved = storedNumberRepository.upsertBlockedNumber(number)
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 showMessage(if (saved) "Caller added to the blocklist." else "That caller could not be blocked.")
                 refresh()
@@ -431,6 +440,7 @@ class MainActivity : ComponentActivity() {
         databaseExecutor.execute {
             storedNumberRepository.deleteBlockedNumber(number)
             val saved = storedNumberRepository.upsertAllowedNumber(number)
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 showMessage(if (saved) "Caller will always be allowed." else "That caller could not be allowed.")
                 refresh()
@@ -447,6 +457,7 @@ class MainActivity : ComponentActivity() {
         val rawNumber = entry.displayNumber.ifBlank { entry.normalizedNumber }
         databaseExecutor.execute {
             val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 showMessage(if (saved) "Blocked number restored." else "That number could not be restored.")
                 refresh()
@@ -495,6 +506,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 storedNumberRepository.upsertBlockedPrefix(rawPrefix)
             }
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 showMessage(when {
                     !saved -> "Enter an area or country code like +44 or +1 555."
@@ -514,6 +526,7 @@ class MainActivity : ComponentActivity() {
                 else ->
                     storedNumberRepository.deleteBlockedPrefix(entry.displayNumber.ifBlank { entry.normalizedNumber })
             }
+            refreshScreeningRulesBlocking()
             runOnUiThread {
                 showMessage("Code removed.")
                 refresh()
@@ -532,6 +545,10 @@ class MainActivity : ComponentActivity() {
             actionLabel = actionLabel,
             onAction = onAction,
         )
+    }
+
+    private fun refreshScreeningRulesBlocking() {
+        ScreeningRulesRefresher.refreshBlocking(applicationContext)
     }
 
     private fun shouldShowOnboarding(): Boolean =

@@ -20,12 +20,10 @@ class CallShieldScreeningService : CallScreeningService() {
 
     override fun onCreate() {
         super.onCreate()
-        ScreeningRulesRefresher.refreshAsync(this)
+        ScreeningRulesRefresher.refreshBlocking(this)
     }
 
     override fun onScreenCall(callDetails: Call.Details) {
-        ScreeningRulesRefresher.refreshBlocking(this)
-
         val number = callDetails.handle?.schemeSpecificPart
         val settings = CallHandlingSettingsRepository(this).currentSettings()
         val callerVerificationStatus = callerVerificationStatusFor(callDetails)

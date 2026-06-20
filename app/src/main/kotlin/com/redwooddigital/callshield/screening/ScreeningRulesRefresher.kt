@@ -62,7 +62,7 @@ object ScreeningRulesRefresher {
                 contactsOnlyMode = contactsOnly,
                 contactNumbers = contacts,
             )
-            BlockDecider.replaceRuleSets(ruleSets)
+            ScreeningRuleCache.replace(ruleSets)
             true
         }.getOrElse { error ->
             Log.w(TAG, "Unable to refresh screening rules; using cached rules", error)
