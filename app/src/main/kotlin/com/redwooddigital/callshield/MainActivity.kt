@@ -1,9 +1,11 @@
 package com.redwooddigital.callshield
 
+import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         refresh()
+        maybeRequestContactsForScreening()
     }
 
     override fun onResume() {
@@ -201,6 +204,36 @@ class MainActivity : ComponentActivity() {
                     showOnboarding = shouldShowOnboarding(),
                 )
             }
+        }
+    }
+
+    /**
+     * Android only routes calls from numbers NOT in your contacts to a
+     * CallScreeningService — UNLESS the screener holds READ_CONTACTS. Without
+     * this grant, blocking any saved contact silently fails (the call never
+     * reaches us). Holding the permission lifts that gate so we screen ALL
+     * calls. On GrapheneOS you can pair this with Contact Scopes to expose an
+     * empty contacts list — we never read contacts for the blocklist itself.
+     */
+    private fun maybeRequestContactsForScreening() {
+        val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestPermissions(
+                arrayOf(Manifest.permission.READ_CONTACTS),
+                REQUEST_CONTACTS_FOR_SCREENING,
+            )
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CONTACTS_FOR_SCREENING) {
+            refresh()
         }
     }
 
@@ -402,6 +435,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val REQUEST_SCREENING_ROLE = 1
         private const val REQUEST_PICK_BLOCKED_CONTACT = 2
+        private const val REQUEST_CONTACTS_FOR_SCREENING = 3
         private const val PREFS_NAME = "callshield_onboarding"
         private const val KEY_ONBOARDING_SEEN = "seen"
 

@@ -6,9 +6,12 @@
       It does NOT need to be the default dialer and does NOT request READ_CALL_LOG.
       Per-profile role: the user grants screening in whichever profile(s) they use.
 
-      READ_CONTACTS is OPTIONAL — used only for contacts-only (allowlist) mode.
-      Denied or empty (GrapheneOS Contact Scopes) is handled gracefully; contacts
-      are never required and never sent anywhere.
+      READ_CONTACTS is REQUIRED for blocking to work fully: AOSP only routes
+      calls from NON-contacts to a CallScreeningService unless the screener holds
+      this permission. Without it, blocking a saved contact silently fails. We
+      request it at runtime; on GrapheneOS pair it with Contact Scopes to expose
+      an empty list — CallShield never reads contacts for the blocklist, and
+      nothing is ever sent anywhere.
     -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
