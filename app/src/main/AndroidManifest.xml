@@ -48,6 +48,17 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".share.ShareToBlockActivity"
+            android:exported="true"
+            android:label="Block with CallShield">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".screening.CallShieldScreeningService"
             android:permission="android.permission.BIND_SCREENING_SERVICE"
