@@ -9,7 +9,6 @@ import com.redwooddigital.callshield.data.ContactNumberSource
 import com.redwooddigital.callshield.data.ScreeningModeSettings
 import com.redwooddigital.callshield.data.StoredNumberRepositories
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 object ScreeningRulesRefresher {
     private const val TAG = "ScreeningRulesRefresher"
@@ -23,10 +22,11 @@ object ScreeningRulesRefresher {
             isDaemon = true
         }
     }
+    private val refreshQueue = ScreeningRefreshQueue(executor)
 
     fun refreshAsync(context: Context) {
         val appContext = context.applicationContext
-        executor.execute {
+        refreshQueue.refreshAsync {
             refreshFromStorage(appContext)
         }
     }
@@ -34,13 +34,20 @@ object ScreeningRulesRefresher {
     fun refreshBlocking(context: Context): Boolean {
         val appContext = context.applicationContext
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            return refreshFromStorage(appContext)
+            return runCatching {
+                refreshQueue.refreshBlocking {
+                    refreshFromStorage(appContext)
+                }
+            }.getOrElse { error ->
+                Log.w(TAG, "Unable to refresh screening rules; using cached rules", error)
+                false
+            }
         }
 
         return runCatching {
-            executor.submit<Boolean> {
+            refreshQueue.refreshBlocking(REFRESH_TIMEOUT_MILLIS) {
                 refreshFromStorage(appContext)
-            }.get(REFRESH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            }
         }.getOrElse { error ->
             Log.w(TAG, "Timed out refreshing screening rules; using cached rules", error)
             false
