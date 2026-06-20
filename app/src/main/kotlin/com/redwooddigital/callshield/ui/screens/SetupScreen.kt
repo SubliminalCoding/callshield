@@ -52,7 +52,7 @@ fun SetupScreen(
         }
 
         SectionCard(
-            title = "How CallShield works",
+            title = "Profile coverage",
             icon = Icons.Filled.Info,
         ) {
             Text(

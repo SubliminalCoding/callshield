@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
         },
         onSaveOwnNumber = { raw ->
             callHandlingSettingsRepository.setOwnNumber(raw)
-            showMessage(if (raw.isBlank()) "Your number cleared." else "Your number saved.")
+            showMessage(if (raw.isBlank()) "Your number was cleared." else "Your number was saved.")
             refresh()
         },
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
@@ -148,9 +148,9 @@ class MainActivity : ComponentActivity() {
     private fun initialState(): CallShieldUiState {
         val unavailableRole = ScreeningRoleUi(
             title = "CallShield",
-            body = "Loading…",
+            body = "Loading...",
             profileGuidance = "",
-            actionText = "Grant role",
+            actionText = "Turn on",
             actionEnabled = false,
         )
         return CallShieldUiState(
@@ -234,9 +234,9 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 editingBlockedNumber = null
                 showMessage(if (saved) {
-                    if (entryBeingEdited != null) "Blocked number updated." else "Blocked number added."
+                    if (entryBeingEdited != null) "Blocked number updated." else "Number added to the blocklist."
                 } else {
-                    "Enter a phone number like (555) 123-4567, or add a country code."
+                    "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code."
                 })
                 refresh()
             }
@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
     private fun blockScreenedCall(entry: ScreenedCallLogEntry) {
         val number = savableLogNumber(entry)
         if (number == null) {
-            showMessage("This call does not have a phone number to block.")
+            showMessage("This call did not include a phone number to block.")
             return
         }
         databaseExecutor.execute {
@@ -279,7 +279,7 @@ class MainActivity : ComponentActivity() {
     private fun allowScreenedCall(entry: ScreenedCallLogEntry) {
         val number = savableLogNumber(entry)
         if (number == null) {
-            showMessage("This call does not have a phone number to allow.")
+            showMessage("This call did not include a phone number to allow.")
             return
         }
         databaseExecutor.execute {
@@ -302,7 +302,7 @@ class MainActivity : ComponentActivity() {
         databaseExecutor.execute {
             val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
             runOnUiThread {
-                showMessage(if (saved) "Blocked number restored." else "Could not restore that number.")
+                showMessage(if (saved) "Blocked number restored." else "That number could not be restored.")
                 refresh()
             }
         }
@@ -313,7 +313,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivityForResult(intent, REQUEST_PICK_BLOCKED_CONTACT)
         } catch (_: ActivityNotFoundException) {
-            showMessage("No contacts app is available. You can paste or type the number instead.")
+            showMessage("No contacts app is available. Paste or type the number instead.")
         }
     }
 
@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
 
         if (pickedNumber.isNullOrBlank()) {
-            showMessage("No number found for that contact. You can paste or type it instead.")
+            showMessage("That contact has no phone number visible here. Paste or type it instead.")
             return
         }
         submitBlockedNumber(PhoneNumberEntryFormatter.valueForSubmit(pickedNumber))
@@ -351,9 +351,9 @@ class MainActivity : ComponentActivity() {
             }
             runOnUiThread {
                 showMessage(when {
-                    !saved -> "Enter a prefix like +44 or +1 555."
-                    allow -> "Allowed prefix saved."
-                    else -> "Blocked prefix saved."
+                    !saved -> "Enter an area or country code like +44 or +1 555."
+                    allow -> "Allowed code saved."
+                    else -> "Blocked code saved."
                 })
                 refresh()
             }
@@ -369,7 +369,7 @@ class MainActivity : ComponentActivity() {
                     storedNumberRepository.deleteBlockedPrefix(entry.displayNumber.ifBlank { entry.normalizedNumber })
             }
             runOnUiThread {
-                showMessage("Prefix removed.")
+                showMessage("Code removed.")
                 refresh()
             }
         }

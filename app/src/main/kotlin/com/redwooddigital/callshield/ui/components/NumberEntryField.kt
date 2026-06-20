@@ -42,7 +42,7 @@ fun NumberEntryField(
     onSecondary: (() -> Unit)? = null,
     allowPaste: Boolean = false,
     onPickContact: (() -> Unit)? = null,
-    errorText: String = "Enter a phone number like (555) 123-4567, or add a country code.",
+    errorText: String = "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code.",
     formatInput: (String) -> String = PhoneNumberEntryFormatter::formatForEditing,
     valueForSubmit: (String) -> String = PhoneNumberEntryFormatter::valueForSubmit,
 ) {
@@ -79,7 +79,7 @@ fun NumberEntryField(
                         onClick = {
                             val pasted = clipboardManager.getText()?.text.orEmpty()
                             if (pasted.isBlank()) {
-                                error = "Nothing copied yet."
+                                error = "Nothing is copied yet."
                             } else {
                                 text = formatInput(pasted)
                                 error = null
@@ -90,7 +90,7 @@ fun NumberEntryField(
                 }
                 if (onPickContact != null) {
                     SecondaryButton(
-                        text = "Choose contact",
+                        text = "Pick contact",
                         onClick = onPickContact,
                         icon = Icons.Filled.Phone,
                         modifier = Modifier.weight(1f),

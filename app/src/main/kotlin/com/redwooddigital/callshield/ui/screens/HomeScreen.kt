@@ -38,9 +38,9 @@ fun HomeScreen(
             isProtected = state.roleIsHeld,
             blockedCount = state.blockedCount,
             supportingText = if (state.roleIsHeld) {
-                "CallShield is screening calls in this profile. Set it up in each profile where you answer calls."
+                "CallShield is checking calls in this profile. Turn it on in each profile where you answer calls."
             } else {
-                "Turn on call screening in this profile to start blocking unwanted calls."
+                "Turn on CallShield in this profile to start blocking unwanted calls."
             },
             actionText = if (state.roleIsHeld) {
                 null
@@ -60,7 +60,7 @@ fun HomeScreen(
         if (!state.roleIsHeld) {
             SectionCard(
                 title = "Why setup matters",
-                subtitle = "Turn on screening separately in each Android profile.",
+                subtitle = "Each Android profile has its own call protection.",
                 icon = Icons.Filled.Warning,
             ) {
                 Text(
@@ -82,12 +82,12 @@ fun HomeScreen(
             )
             StatRow(
                 icon = Icons.Filled.Warning,
-                label = "Spam rules active",
+                label = "Spam protections on",
                 value = activeSpamRuleCount(state).toString(),
             )
             StatRow(
                 icon = Icons.AutoMirrored.Filled.List,
-                label = "Screened calls logged",
+                label = "Calls handled",
                 value = state.screenedCalls.size.toString(),
             )
         }
