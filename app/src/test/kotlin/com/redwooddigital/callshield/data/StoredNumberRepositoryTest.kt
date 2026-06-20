@@ -80,6 +80,23 @@ class StoredNumberRepositoryTest {
     }
 
     @Test
+    fun restoreBlockedEntryPreservesLabel() {
+        val removed = StoredNumberEntry(
+            listType = StoredNumberListType.BLOCKED,
+            normalizedNumber = "+15551234567",
+            displayNumber = "(555) 123-4567",
+            createdAtEpochMillis = 456L,
+            label = "known scam",
+        )
+
+        assertTrue(repository.restoreBlockedEntry(removed))
+
+        val restored = repository.blockedEntries().single()
+        assertEquals("+15551234567", restored.normalizedNumber)
+        assertEquals("known scam", restored.label)
+    }
+
+    @Test
     fun currentRuleSetsUsesOneSnapshotWhenRulesChangeDuringRead() {
         repository.upsertAllowedNumber("+1 (555) 123-4567")
         dao.afterFirstNormalizedRead = {

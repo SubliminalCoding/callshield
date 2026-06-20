@@ -473,9 +473,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreBlockedNumber(entry: StoredNumberEntry) {
-        val rawNumber = entry.displayNumber.ifBlank { entry.normalizedNumber }
         executeDatabaseTask {
-            val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
+            val saved = storedNumberRepository.restoreBlockedEntry(entry)
             refreshScreeningRulesBlocking()
             runOnUiThreadIfAlive {
                 showMessage(if (saved) "Blocked number restored." else "That number could not be restored.")
