@@ -22,3 +22,9 @@
   (app-release.apk 363KB). 21/22 beads closed. Only callshield-3e0 (real-call
   hardware verify) remains — not automatable (needs Matt's GrapheneOS Pixel).
   Loop stopped: nothing left to do autonomously.
+- 2026-06-19 — UX MAXIMIZER phase begins. Matt: make it user-friendly/intuitive +
+  premium, loop until production-ready. Direction chosen: BOLD & CONFIDENT.
+  Foundation = Compose + M3 redesign (12 ux beads, callshield-uga blocks the wave).
+  Staged swarm: 1 Opus on foundation now → fan out 3 codex on screens once it lands
+  → ux-audit/polish/palette cascade until saturation. Verify = Matt installs APK on
+  Pixel (no emulator). UX_BRIEF.md is the source of truth for the agents.
