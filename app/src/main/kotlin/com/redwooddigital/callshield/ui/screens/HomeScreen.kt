@@ -37,6 +37,7 @@ import com.redwooddigital.callshield.data.BlockedCallStats
 import com.redwooddigital.callshield.data.BlockedCaller
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.SpamProtectionSummaryPolicy
 import com.redwooddigital.callshield.ui.components.BlockedCallsChart
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
@@ -417,11 +418,12 @@ private fun StatRow(
 }
 
 private fun activeSpamRuleCount(state: CallShieldUiState): Int {
-    var count = 0
-    if (state.settings.autoBlockFailedVerification) count++
-    if (state.settings.blockWithheldNumbers) count++
-    if (state.settings.blockNeighborSpoofNumbers) count++
-    count += state.blockedPrefixEntries.size
-    count += state.allowedPrefixEntries.size
-    return count
+    return SpamProtectionSummaryPolicy.activeRuleCount(
+        autoBlockFailedVerification = state.settings.autoBlockFailedVerification,
+        blockWithheldNumbers = state.settings.blockWithheldNumbers,
+        blockNeighborSpoofNumbers = state.settings.blockNeighborSpoofNumbers,
+        quietHoursSchedule = state.settings.quietHoursSchedule,
+        blockedPrefixCount = state.blockedPrefixEntries.size,
+        allowedPrefixCount = state.allowedPrefixEntries.size,
+    )
 }

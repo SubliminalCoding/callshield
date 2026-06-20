@@ -37,6 +37,7 @@ import com.redwooddigital.callshield.screening.QuietHoursWindow
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
+import com.redwooddigital.callshield.ui.SpamProtectionSummaryPolicy
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
 import com.redwooddigital.callshield.ui.components.NumberRow
@@ -180,15 +181,20 @@ private fun QuietHoursCard(state: CallShieldUiState, actions: CallShieldActions)
         icon = Icons.Filled.Lock,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ToggleCard(
-                title = "Use quiet-hours blocking",
-                description = "Apply a stricter call rule only during the schedule below.",
-                checked = schedule.enabled,
-                onCheckedChange = { checked ->
-                    actions.onSaveQuietHoursSchedule(schedule.copy(enabled = checked))
-                },
-                icon = Icons.Filled.Lock,
-            )
+                ToggleCard(
+                    title = "Use quiet-hours blocking",
+                    description = "Apply a stricter call rule only during the schedule below.",
+                    checked = SpamProtectionSummaryPolicy.isQuietHoursActive(schedule),
+                    onCheckedChange = { checked ->
+                        if (checked && !SpamProtectionSummaryPolicy.canEnableQuietHours(schedule)) {
+                            error = "Add at least one window before turning quiet hours on."
+                        } else {
+                            error = null
+                            actions.onSaveQuietHoursSchedule(schedule.copy(enabled = checked))
+                        }
+                    },
+                    icon = Icons.Filled.Lock,
+                )
 
             Text(
                 text = "Policy",
@@ -209,8 +215,12 @@ private fun QuietHoursCard(state: CallShieldUiState, actions: CallShieldActions)
                         QuietHoursWindowRow(
                             window = window,
                             onRemove = {
+                                val updatedWindows = schedule.windows.filterIndexed { i, _ -> i != index }
                                 actions.onSaveQuietHoursSchedule(
-                                    schedule.copy(windows = schedule.windows.filterIndexed { i, _ -> i != index })
+                                    schedule.copy(
+                                        enabled = schedule.enabled && updatedWindows.isNotEmpty(),
+                                        windows = updatedWindows,
+                                    )
                                 )
                             },
                         )
@@ -402,7 +412,7 @@ private fun DayOfWeek.shortLabel(): String =
 
 private fun quietHoursSubtitle(schedule: QuietHoursSchedule): String =
     when {
-        !schedule.enabled -> "Off"
+        !SpamProtectionSummaryPolicy.isQuietHoursActive(schedule) -> "Off"
         schedule.windows.isEmpty() -> "On - no windows"
         schedule.windows.size == 1 -> {
             val window = schedule.windows.first()
@@ -543,14 +553,14 @@ private fun ActiveRulesPill(activeCount: Int) {
 }
 
 private fun activeSpamRuleCount(state: CallShieldUiState): Int {
-    var count = 0
-    if (state.settings.autoBlockFailedVerification) count++
-    if (state.settings.blockWithheldNumbers) count++
-    if (state.settings.blockNeighborSpoofNumbers) count++
-    if (state.settings.quietHoursSchedule.enabled) count++
-    count += state.blockedPrefixEntries.size
-    count += state.allowedPrefixEntries.size
-    return count
+    return SpamProtectionSummaryPolicy.activeRuleCount(
+        autoBlockFailedVerification = state.settings.autoBlockFailedVerification,
+        blockWithheldNumbers = state.settings.blockWithheldNumbers,
+        blockNeighborSpoofNumbers = state.settings.blockNeighborSpoofNumbers,
+        quietHoursSchedule = state.settings.quietHoursSchedule,
+        blockedPrefixCount = state.blockedPrefixEntries.size,
+        allowedPrefixCount = state.allowedPrefixEntries.size,
+    )
 }
 
 private fun ownNumberSubtitle(state: CallShieldUiState): String =
