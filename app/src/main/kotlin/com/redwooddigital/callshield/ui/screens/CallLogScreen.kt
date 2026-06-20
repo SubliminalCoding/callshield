@@ -163,12 +163,24 @@ private fun decisionLabel(entry: ScreenedCallLogEntry): String {
         com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_REJECTED ->
             "CallShield blocked this call"
         com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_SILENCED ->
-            "CallShield silenced this call"
+            "CallShield let this call ring quietly"
         else -> "CallShield handled this call"
     }
     return if (entry.rule == com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.RULE_NONE) {
         decision
     } else {
-        "$decision (${entry.rule.replace('_', ' ')})"
+        "$decision - ${ruleLabel(entry.rule)}"
     }
 }
+
+private fun ruleLabel(rule: String): String =
+    when (rule) {
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.RULE_NUMBER_LIST ->
+            "blocked number"
+        "prefix" -> "number range"
+        "withheld" -> "hidden caller"
+        "neighbor_spoof" -> "lookalike local number"
+        "failed_verification" -> "failed caller check"
+        "contacts_only" -> "not in contacts"
+        else -> rule.replace('_', ' ')
+    }

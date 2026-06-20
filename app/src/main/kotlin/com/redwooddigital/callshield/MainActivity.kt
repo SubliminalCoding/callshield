@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
             storedNumberRepository.deleteAllowedNumber(number)
             val saved = storedNumberRepository.upsertBlockedNumber(number)
             runOnUiThread {
-                showMessage(if (saved) "Caller added to the blocklist." else "Could not block that caller.")
+                showMessage(if (saved) "Caller added to the blocklist." else "That caller could not be blocked.")
                 refresh()
             }
         }
@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
             storedNumberRepository.deleteBlockedNumber(number)
             val saved = storedNumberRepository.upsertAllowedNumber(number)
             runOnUiThread {
-                showMessage(if (saved) "Caller will always be allowed." else "Could not allow that caller.")
+                showMessage(if (saved) "Caller will always be allowed." else "That caller could not be allowed.")
                 refresh()
             }
         }

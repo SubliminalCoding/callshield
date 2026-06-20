@@ -60,7 +60,7 @@ fun HomeScreen(
         if (!state.roleIsHeld) {
             SectionCard(
                 title = "Why setup matters",
-                subtitle = "Screening is granted separately in each Android profile.",
+                subtitle = "Turn on screening separately in each Android profile.",
                 icon = Icons.Filled.Warning,
             ) {
                 Text(

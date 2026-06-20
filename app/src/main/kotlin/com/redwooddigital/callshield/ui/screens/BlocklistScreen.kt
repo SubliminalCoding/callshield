@@ -28,6 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
@@ -149,6 +152,14 @@ private fun SwipeToRemoveNumberRow(
 
     SwipeToDismissBox(
         state = dismissState,
+        modifier = Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction("Remove $number") {
+                    onRemove()
+                    true
+                },
+            )
+        },
         backgroundContent = {
             Box(
                 modifier = Modifier
@@ -204,7 +215,7 @@ private fun RecentCallBlockRow(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "CallShield ${entry.decision.replace('_', ' ').lowercase()} this call.",
+                    text = recentCallCopy(entry.decision),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -222,4 +233,15 @@ private fun numberCountLabel(count: Int): String =
         0 -> "Nothing blocked yet"
         1 -> "1 number blocked"
         else -> "$count numbers blocked"
+    }
+
+private fun recentCallCopy(decision: String): String =
+    when (decision) {
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_ALLOWED ->
+            "CallShield let this call ring."
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_REJECTED ->
+            "CallShield blocked this call."
+        com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_SILENCED ->
+            "CallShield let this call ring quietly."
+        else -> "CallShield handled this call."
     }

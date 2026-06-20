@@ -16,39 +16,39 @@ data class ScreeningRoleUi(
 
 object ScreeningRoleOnboarding {
     private const val GRAPHENEOS_PROFILE_GUIDANCE =
-        "GrapheneOS profiles are separate. Install CallShield and grant this role in both the owner profile and any secondary profile where you answer calls. Android only sends calls to the foreground profile; a backgrounded secondary profile will not screen or block calls."
+        "GrapheneOS profiles are separate. Install CallShield and turn on call screening in both the owner profile and any secondary profile where you answer calls. Android only sends calls to the profile currently on screen; a secondary profile in the background will not screen or block calls."
 
     fun render(state: ScreeningRoleState): ScreeningRoleUi =
         when {
             !state.isAvailable -> ScreeningRoleUi(
                 title = "Call screening unavailable",
-                body = "This Android profile does not expose the call screening role, so CallShield cannot screen calls here.",
+                body = "This Android profile does not offer call screening, so CallShield cannot block calls here.",
                 profileGuidance = GRAPHENEOS_PROFILE_GUIDANCE,
-                actionText = "Role unavailable",
+                actionText = "Unavailable here",
                 actionEnabled = false,
             )
 
             state.isHeld -> ScreeningRoleUi(
                 title = "Call screening is active",
-                body = "CallShield holds the screening role in this profile and can screen incoming calls while this profile is foreground.",
+                body = "CallShield can screen incoming calls while this profile is open.",
                 profileGuidance = GRAPHENEOS_PROFILE_GUIDANCE,
-                actionText = "Role granted",
+                actionText = "Screening is on",
                 actionEnabled = false,
             )
 
             state.requestWasDenied -> ScreeningRoleUi(
-                title = "Call screening not granted",
-                body = "CallShield cannot block calls until this profile grants the call screening role. You can request it again.",
+                title = "Call screening is off",
+                body = "CallShield cannot block calls in this profile until Android lets it screen calls. You can try again.",
                 profileGuidance = GRAPHENEOS_PROFILE_GUIDANCE,
                 actionText = "Request again",
                 actionEnabled = true,
             )
 
             else -> ScreeningRoleUi(
-                title = "Call screening not granted",
-                body = "Grant the call screening role in this profile so CallShield can screen incoming calls.",
+                title = "Call screening is off",
+                body = "Turn on call screening in this profile so CallShield can check incoming calls before they ring.",
                 profileGuidance = GRAPHENEOS_PROFILE_GUIDANCE,
-                actionText = "Grant role",
+                actionText = "Turn on screening",
                 actionEnabled = true,
             )
         }

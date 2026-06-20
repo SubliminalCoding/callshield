@@ -55,21 +55,21 @@ fun SpamScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ToggleCard(
                     title = "Block numbers that fail caller checks",
-                    description = "Reject calls when the phone network says the caller ID did not check out.",
+                    description = "Block calls when the phone network says the caller ID did not check out.",
                     checked = state.settings.autoBlockFailedVerification,
                     onCheckedChange = actions.onToggleFailedVerification,
                     icon = Icons.Filled.Warning,
                 )
                 ToggleCard(
                     title = "Block hidden callers",
-                    description = "Reject calls that do not show a phone number.",
+                    description = "Block calls that do not show a phone number.",
                     checked = state.settings.blockWithheldNumbers,
                     onCheckedChange = actions.onToggleWithheld,
                     icon = Icons.Filled.Lock,
                 )
                 ToggleCard(
                     title = "Block lookalike local numbers",
-                    description = "Reject calls that copy your area code and first three digits.",
+                    description = "Block calls that copy your area code and first three digits.",
                     checked = state.settings.blockNeighborSpoofNumbers,
                     onCheckedChange = actions.onToggleNeighborSpoof,
                     icon = Icons.Filled.Person,
@@ -81,7 +81,7 @@ fun SpamScreen(
 
         SectionCard(
             title = "Blocked number ranges",
-            subtitle = "Turn away a whole country code, area code, or business range.",
+            subtitle = "Block a whole country code, area code, or business range.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
@@ -103,7 +103,7 @@ fun SpamScreen(
 
         SectionCard(
             title = "Always allowed ranges",
-            subtitle = "Let trusted ranges through, even when a broader rule would block them.",
+            subtitle = "Let trusted ranges ring, even when a broader rule would block them.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(

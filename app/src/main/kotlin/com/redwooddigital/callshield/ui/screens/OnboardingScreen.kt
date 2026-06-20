@@ -74,7 +74,7 @@ fun OnboardingScreen(
             icon = Icons.Filled.Person,
         ) {
             Text(
-                text = "On GrapheneOS, call screening works only in the profile that is currently open. Install CallShield and grant the role in both owner and secondary profiles if you use both.",
+                text = "On GrapheneOS, call screening works only in the profile currently on screen. Install CallShield and turn on screening in both owner and secondary profiles if you use both.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -82,7 +82,7 @@ fun OnboardingScreen(
 
         SectionCard(
             title = if (state.roleIsHeld) "Setup complete" else "Turn on screening",
-            subtitle = if (state.roleIsHeld) "You can start using CallShield now." else "Android will ask you to allow CallShield to screen calls.",
+            subtitle = if (state.roleIsHeld) "You can start using CallShield now." else "Android will ask you to let CallShield screen calls.",
             icon = if (state.roleIsHeld) Icons.Filled.CheckCircle else Icons.Filled.Lock,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

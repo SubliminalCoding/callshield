@@ -26,8 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.ui.theme.CallShieldTheme
@@ -60,7 +60,7 @@ fun StatusHero(
     val support = supportingText ?: if (isProtected) {
         "CallShield is screening incoming calls in this profile."
     } else {
-        "Grant the screening role so CallShield can block calls here."
+        "Turn on call screening so CallShield can block calls here."
     }
     val countLabel = "$blockedCount call${if (blockedCount == 1) "" else "s"} blocked"
     val indicatorText = if (isProtected) "Active in this profile" else "Setup needed"
@@ -69,7 +69,7 @@ fun StatusHero(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clearAndSetSemantics {
+            .semantics {
                 contentDescription = "$title. $stateWord. $indicatorText. $countLabel. $support"
             },
         shape = MaterialTheme.shapes.extraLarge,
