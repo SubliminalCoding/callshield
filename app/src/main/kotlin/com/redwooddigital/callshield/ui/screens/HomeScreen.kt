@@ -3,6 +3,7 @@ package com.redwooddigital.callshield.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -102,7 +103,7 @@ private fun StatRow(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier
-            .androidx.compose.foundation.layout.heightIn(min = 48.dp)
+            .heightIn(min = 48.dp)
             .padding(vertical = 10.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
