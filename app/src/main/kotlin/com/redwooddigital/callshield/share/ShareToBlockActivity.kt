@@ -68,11 +68,13 @@ class ShareToBlockActivity : ComponentActivity() {
                 .firstOrNull { it.normalizedNumber == number.normalizedNumber }
             val plan = ShareBlockPlan.forExistingEntry(existingEntry)
             val saved = if (plan.createdBlockedRule) {
-                repository.upsertBlockedNumber(number.normalizedNumber)
+                ShareRuleMutationPolicy.commitCreatedBlock(
+                    saveRule = { repository.upsertBlockedNumber(number.normalizedNumber) },
+                    refreshRules = { ScreeningRulesRefresher.refreshBlocking(appContext) },
+                )
             } else {
                 true
             }
-            if (saved && plan.createdBlockedRule) ScreeningRulesRefresher.refreshAsync(appContext)
             runOnUiThreadIfAlive {
                 uiState = uiState.copy(
                     isWorking = false,
@@ -98,16 +100,22 @@ class ShareToBlockActivity : ComponentActivity() {
         uiState = uiState.copy(isWorking = true, message = null)
         val appContext = applicationContext
         executeDatabaseTask {
-            if (plan.createdBlockedRule) {
-                repository.deleteBlockedNumber(number.normalizedNumber)
-                ScreeningRulesRefresher.refreshAsync(appContext)
+            val refreshed = if (plan.createdBlockedRule) {
+                ShareRuleMutationPolicy.commitUndoCreatedBlock(
+                    deleteRule = { repository.deleteBlockedNumber(number.normalizedNumber) },
+                    refreshRules = { ScreeningRulesRefresher.refreshBlocking(appContext) },
+                )
+            } else {
+                true
             }
             runOnUiThreadIfAlive {
                 uiState = uiState.copy(
                     isWorking = false,
                     saved = false,
-                    shareBlockPlan = null,
-                    message = if (plan.createdBlockedRule) {
+                    shareBlockPlan = if (refreshed) null else plan,
+                    message = if (!refreshed) {
+                        "CallShield could not refresh screening yet."
+                    } else if (plan.createdBlockedRule) {
                         "Removed from your blocklist."
                     } else {
                         "Kept your existing blocklist entry."
