@@ -12,9 +12,11 @@ import java.io.File
  * decision (see ScreeningRulesRefresher). There is NO automatic network fetch.
  * Numbers are stored already-normalized, one per line.
  */
-class CommunityBlocklistStore(context: Context) {
+class CommunityBlocklistStore internal constructor(
+    private val file: File,
+) {
 
-    private val file = File(context.applicationContext.filesDir, FILE_NAME)
+    constructor(context: Context) : this(File(context.applicationContext.filesDir, FILE_NAME))
 
     /**
      * Merge a provider's list text into the stored set.
@@ -24,8 +26,7 @@ class CommunityBlocklistStore(context: Context) {
         val existing = currentNumbers()
         val added = CommunityBlocklistParser.parse(rawText) - existing
         if (added.isEmpty()) return 0
-        writeNumbers(existing + added)
-        return added.size
+        return if (writeNumbers(existing + added)) added.size else 0
     }
 
     /** The currently imported community-blocked numbers (empty if none / unreadable). */
@@ -34,19 +35,24 @@ class CommunityBlocklistStore(context: Context) {
             if (!file.exists()) return emptySet()
             file.readLines().mapNotNullTo(mutableSetOf()) { it.trim().ifEmpty { null } }
         }.getOrElse { error ->
-            Log.w(TAG, "Unable to read community blocklist; treating as empty", error)
+            warn("Unable to read community blocklist; treating as empty", error)
             emptySet()
         }
 
     /** Forget the imported list entirely. */
     fun clear() {
         runCatching { if (file.exists()) file.delete() }
-            .onFailure { error -> Log.w(TAG, "Unable to clear community blocklist", error) }
+            .onFailure { error -> warn("Unable to clear community blocklist", error) }
     }
 
-    private fun writeNumbers(numbers: Set<String>) {
-        runCatching { file.writeText(numbers.joinToString("\n")) }
-            .onFailure { error -> Log.w(TAG, "Unable to persist community blocklist", error) }
+    private fun writeNumbers(numbers: Set<String>): Boolean {
+        return runCatching { file.writeText(numbers.joinToString("\n")) }
+            .onFailure { error -> warn("Unable to persist community blocklist", error) }
+            .isSuccess
+    }
+
+    private fun warn(message: String, error: Throwable) {
+        runCatching { Log.w(TAG, message, error) }
     }
 
     private companion object {
