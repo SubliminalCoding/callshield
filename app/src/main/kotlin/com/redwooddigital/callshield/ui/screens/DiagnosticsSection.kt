@@ -38,16 +38,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
-import com.redwooddigital.callshield.screening.TestNumberOutcome
-import com.redwooddigital.callshield.screening.TestNumberOutcomePolicy
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.PermissionPromptOutcome
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
+import com.redwooddigital.callshield.ui.permissionPromptOutcome
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.diagnostics.DiagnosticNumberOutcome
+import com.redwooddigital.callshield.ui.diagnostics.DiagnosticNumberTester
 import java.time.LocalDateTime
 
 /**
@@ -90,10 +91,26 @@ fun DiagnosticsSection(
             refreshScreeningRules = { ScreeningRulesRefresher.refreshBlocking(context) },
             refreshState = actions.onRefreshState,
         )
+        // A permanent denial shows no system dialog; route the user to app
+        // settings instead of leaving a dead Grant button (callshield-2ek).
+        if (deniedPermanently(context, granted, Manifest.permission.READ_CONTACTS)) {
+            explainAndOpenSettings(
+                context,
+                "Turn on Contacts access in Settings so CallShield can screen calls from saved contacts.",
+            )
+        }
     }
     val notificationsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { refreshTick++ }
+    ) { granted ->
+        refreshTick++
+        if (deniedPermanently(context, granted, Manifest.permission.POST_NOTIFICATIONS)) {
+            explainAndOpenSettings(
+                context,
+                "Turn on notifications in Settings so CallShield can alert you about blocked calls.",
+            )
+        }
+    }
 
     // Read refreshTick so a grant forces recomputation; the host snapshot
     // changing on resume also recomposes us and re-reads the permissions.
@@ -163,7 +180,7 @@ fun DiagnosticsSection(
                 },
             )
             Text(
-                text = "Rules loaded — ${BlockDecider.debugRuleSummary()}",
+                text = "Rules loaded — ${state.diagnostics.ruleSummary}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -176,7 +193,8 @@ fun DiagnosticsSection(
 @Composable
 private fun TestANumberCard(state: CallShieldUiState) {
     var text by remember { mutableStateOf("") }
-    var outcome by remember { mutableStateOf<TestNumberOutcome?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var outcome by remember { mutableStateOf<DiagnosticNumberOutcome?>(null) }
 
     SectionCard(
         title = "Test a number",
@@ -187,11 +205,14 @@ private fun TestANumberCard(state: CallShieldUiState) {
             value = text,
             onValueChange = {
                 text = PhoneNumberEntryFormatter.formatForEditing(it)
+                error = null
                 outcome = null
             },
             label = { Text("Phone number") },
             placeholder = { Text("(555) 123-4567") },
             singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
@@ -201,27 +222,30 @@ private fun TestANumberCard(state: CallShieldUiState) {
                 text = "Test this number",
                 onClick = {
                     val raw = PhoneNumberEntryFormatter.valueForSubmit(text)
-                    val decision = BlockDecider.decide(
+                    if (raw.isBlank()) {
+                        error = "Enter a phone number to test."
+                        outcome = null
+                        return@PrimaryButton
+                    }
+                    error = null
+                    outcome = DiagnosticNumberTester.test(
                         rawNumber = raw,
-                        autoBlockFailedVerification = state.settings.autoBlockFailedVerification,
-                        blockWithheldNumbers = state.settings.blockWithheldNumbers,
-                        blockNeighborSpoofNumbers = state.settings.blockNeighborSpoofNumbers,
-                        ownNumber = state.settings.ownNumber,
-                        quietHoursSchedule = state.settings.quietHoursSchedule,
+                        ruleSets = state.diagnostics.ruleSets,
+                        settings = state.settings,
                         currentTime = LocalDateTime.now(),
                     )
-                    outcome = TestNumberOutcomePolicy.describe(decision)
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         outcome?.let { result ->
-            val container = if (result.wouldBlock) {
+            val blocked = result.decision.shouldBlock
+            val container = if (blocked) {
                 MaterialTheme.colorScheme.errorContainer
             } else {
                 MaterialTheme.colorScheme.tertiaryContainer
             }
-            val onContainer = if (result.wouldBlock) {
+            val onContainer = if (blocked) {
                 MaterialTheme.colorScheme.onErrorContainer
             } else {
                 MaterialTheme.colorScheme.onTertiaryContainer
@@ -238,7 +262,7 @@ private fun TestANumberCard(state: CallShieldUiState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = if (result.wouldBlock) Icons.Filled.Warning else Icons.Filled.CheckCircle,
+                        imageVector = if (blocked) Icons.Filled.Warning else Icons.Filled.CheckCircle,
                         contentDescription = null,
                         tint = onContainer,
                     )
@@ -250,6 +274,11 @@ private fun TestANumberCard(state: CallShieldUiState) {
                         )
                         Text(
                             text = result.detail,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = onContainer,
+                        )
+                        Text(
+                            text = "Normalized as ${result.normalizedNumber.ifBlank { "hidden or unknown" }}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = onContainer,
                         )
@@ -308,4 +337,35 @@ private fun openAppNotificationSettings(context: android.content.Context) {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
+}
+
+/**
+ * True when a just-returned permission request was permanently denied (no dialog
+ * shown), so the only way forward is the app's settings page (callshield-2ek).
+ */
+private fun deniedPermanently(
+    context: android.content.Context,
+    granted: Boolean,
+    permission: String,
+): Boolean {
+    val showRationale = context.findActivity()?.shouldShowRequestPermissionRationale(permission) ?: false
+    return permissionPromptOutcome(granted, showRationale) == PermissionPromptOutcome.DIRECT_TO_SETTINGS
+}
+
+private fun explainAndOpenSettings(context: android.content.Context, message: String) {
+    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = android.net.Uri.fromParts("package", context.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+}
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var current: android.content.Context? = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return null
 }

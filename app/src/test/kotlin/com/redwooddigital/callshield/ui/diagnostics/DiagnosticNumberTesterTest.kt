@@ -1,11 +1,13 @@
 package com.redwooddigital.callshield.ui.diagnostics
 
 import com.redwooddigital.callshield.screening.BlockRule
+import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.CallHandlingSettings
 import com.redwooddigital.callshield.screening.CallerVerificationStatus
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.QuietHoursWindow
 import com.redwooddigital.callshield.screening.ScreeningRuleSets
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +16,25 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 class DiagnosticNumberTesterTest {
+    @After
+    fun reset() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets.EMPTY)
+    }
+
+    @Test
+    fun usesSuppliedRuleSnapshotInsteadOfGlobalCache() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets.EMPTY)
+
+        val outcome = DiagnosticNumberTester.test(
+            rawNumber = "+15551234567",
+            ruleSets = ScreeningRuleSets(blockedNumbers = setOf("+15551234567")),
+            settings = CallHandlingSettings(),
+        )
+
+        assertTrue(outcome.decision.shouldBlock)
+        assertEquals(BlockRule.NUMBER_LIST, outcome.decision.rule)
+    }
+
     @Test
     fun formatsBlockedNumberOutcome() {
         val outcome = DiagnosticNumberTester.test(
