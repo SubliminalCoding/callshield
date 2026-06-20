@@ -81,13 +81,17 @@ object BlockDecider {
         val normalized = normalize(rawNumber)
 
         // Explicit user choices always win, in this precedence:
-        //   1. allowlist  -> always allow
-        //   2. blocklist  -> always block (even if the number is a contact)
+        //   1. blocklist (specific number) -> always block. For a call blocker,
+        //      adding a number to the blocklist is a deliberate "stop this caller"
+        //      and must win, even over an existing allowlist entry (decided 2026-06-20).
+        //   2. allowlist (specific number) -> always allow
+        //   3. allow prefix -> allow (carve a trusted sub-range out of a blocked range)
+        //   4. block prefix -> block
         if (normalized.isNotEmpty()) {
-            if (currentRules.allowedNumbers.any { numbersMatch(it, rawNumber) }) return BlockDecision.ALLOWLIST
             if (currentRules.blockedNumbers.any { numbersMatch(it, rawNumber) }) {
                 return BlockDecision.block(BlockRule.NUMBER_LIST, 100)
             }
+            if (currentRules.allowedNumbers.any { numbersMatch(it, rawNumber) }) return BlockDecision.ALLOWLIST
             val incomingDigits = digitsOnly(rawNumber)
             if (currentRules.allowedPrefixes.any { incomingDigits.startsWith(digitsOnly(it)) }) {
                 return BlockDecision.ALLOWLIST

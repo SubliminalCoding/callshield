@@ -51,7 +51,8 @@ class DiagnosticNumberTesterTest {
     }
 
     @Test
-    fun allowlistOverrideRings() {
+    fun blockedNumberBeatsAllowlist() {
+        // Block-wins precedence (decided 2026-06-20): a number on BOTH lists blocks.
         val outcome = DiagnosticNumberTester.test(
             rawNumber = "+1 555 123 4567",
             ruleSets = ScreeningRuleSets(
@@ -61,10 +62,10 @@ class DiagnosticNumberTesterTest {
             settings = CallHandlingSettings(),
         )
 
-        assertFalse(outcome.decision.shouldBlock)
-        assertEquals(BlockRule.ALLOWLIST, outcome.decision.rule)
-        assertEquals("Would RING", outcome.headline)
-        assertEquals("matches allowlist", outcome.detail)
+        assertTrue(outcome.decision.shouldBlock)
+        assertEquals(BlockRule.NUMBER_LIST, outcome.decision.rule)
+        assertEquals("Would BLOCK", outcome.headline)
+        assertEquals("matches blocklist (number)", outcome.detail)
     }
 
     @Test

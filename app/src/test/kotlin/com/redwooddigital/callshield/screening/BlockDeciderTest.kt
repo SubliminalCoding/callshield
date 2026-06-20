@@ -124,7 +124,7 @@ class BlockDeciderTest {
     }
 
     @Test
-    fun allowlistEntryWinsOverBlockedEntry() {
+    fun blockedEntryWinsOverAllowlistEntry() {
         BlockDecider.replaceRuleSets(
             ScreeningRuleSets(
                 blockedNumbers = setOf("+15551234567"),
@@ -132,7 +132,9 @@ class BlockDeciderTest {
             )
         )
 
-        assertFalse(BlockDecider.shouldBlock("+15551234567"))
+        // For a call blocker, an explicit block of a specific number wins over an
+        // allowlist entry on the same number (decided 2026-06-20).
+        assertTrue(BlockDecider.shouldBlock("+15551234567"))
     }
 
     @Test
