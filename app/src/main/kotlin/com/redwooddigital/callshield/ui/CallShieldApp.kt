@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import com.redwooddigital.callshield.ui.screens.BlocklistScreen
 import com.redwooddigital.callshield.ui.screens.CallLogScreen
 import com.redwooddigital.callshield.ui.screens.HomeScreen
@@ -94,6 +95,8 @@ fun CallShieldApp(
                         Text(
                             text = if (current == Destination.HOME) "CallShield" else current.label,
                             style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(

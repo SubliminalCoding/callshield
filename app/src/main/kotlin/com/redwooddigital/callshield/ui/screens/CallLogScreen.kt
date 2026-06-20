@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberInput
@@ -115,23 +118,22 @@ private fun CallLogRow(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Icon(
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
                     imageVector = if (blockedByCallShield) Icons.Filled.Clear else Icons.Filled.CheckCircle,
                     contentDescription = if (blockedByCallShield) "Blocked" else "Allowed",
                     tint = if (blockedByCallShield) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
                 Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(
                         text = entry.rawNumber ?: entry.normalizedNumber ?: "Unknown number",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = "$timestamp · ${decisionLabel(entry)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    CallLogMeta(timestamp = timestamp, decision = decisionLabel(entry))
                 }
                 CallDispositionPill(decision = entry.decision)
             }
@@ -145,12 +147,14 @@ private fun CallLogRow(
                             text = if (isAllowed) "Allowed" else "Allow",
                             onClick = onAllow,
                             enabled = !isAllowed,
+                            icon = Icons.Filled.CheckCircle,
                             modifier = Modifier.weight(1f),
                         )
                         PrimaryButton(
                             text = if (isBlocked) "Blocked" else "Block",
                             onClick = onBlock,
                             enabled = !isBlocked,
+                            icon = Icons.Filled.Clear,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -175,6 +179,37 @@ private fun CallLogRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CallLogMeta(timestamp: String, decision: String) {
+    Column(
+        modifier = Modifier.padding(top = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+            Text(
+                text = timestamp,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = decision,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

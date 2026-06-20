@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -112,7 +113,7 @@ fun StatusHero(
                         }
                     }
                     Spacer(Modifier.size(16.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         HeroIndicator(
                             stateWord = stateWord,
                             indicatorText = indicatorText,
@@ -165,6 +166,12 @@ fun StatusHero(
                         text = actionText,
                         onClick = onAction,
                         enabled = actionEnabled,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            disabledContainerColor = Color.White.copy(alpha = 0.38f),
+                            disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp),
