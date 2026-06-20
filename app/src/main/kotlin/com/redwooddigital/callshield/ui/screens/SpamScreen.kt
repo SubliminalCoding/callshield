@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
@@ -43,6 +46,9 @@ fun SpamScreen(
             title = "Spam rules",
             subtitle = "Stop suspicious calls before they interrupt you.",
             icon = Icons.Filled.Warning,
+            trailing = {
+                ActiveRulesPill(activeCount = activeSpamRuleCount(state))
+            },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ToggleCard(
@@ -88,6 +94,7 @@ fun SpamScreen(
             PrefixList(
                 entries = state.blockedPrefixEntries,
                 actions = actions,
+                emptyIcon = Icons.Filled.Lock,
                 emptyTitle = "No blocked codes yet",
                 emptyMessage = "Add a country code, area code, or range above when one keeps bothering you.",
             )
@@ -110,6 +117,7 @@ fun SpamScreen(
             PrefixList(
                 entries = state.allowedPrefixEntries,
                 actions = actions,
+                emptyIcon = Icons.Filled.CheckCircle,
                 emptyTitle = "No allowed codes yet",
                 emptyMessage = "Add a trusted code or range when you want those calls to ring normally.",
             )
@@ -121,12 +129,13 @@ fun SpamScreen(
 private fun PrefixList(
     entries: List<com.redwooddigital.callshield.data.StoredNumberEntry>,
     actions: CallShieldActions,
+    emptyIcon: ImageVector,
     emptyTitle: String,
     emptyMessage: String,
 ) {
     if (entries.isEmpty()) {
         EmptyState(
-            icon = Icons.Filled.Lock,
+            icon = emptyIcon,
             title = emptyTitle,
             message = emptyMessage,
             modifier = Modifier.padding(top = 12.dp),
@@ -153,7 +162,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
 
     SectionCard(
         title = "Your number",
-        subtitle = "Optional. Saved only on this phone to spot lookalike local calls.",
+        subtitle = ownNumberSubtitle(state),
         icon = Icons.Filled.Person,
     ) {
         OutlinedTextField(
@@ -185,5 +194,64 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
                 },
             )
         }
+        Text(
+            text = if (state.settings.blockNeighborSpoofNumbers) {
+                "Lookalike local blocking is on. This number helps CallShield spot callers copying your area code and prefix."
+            } else {
+                "Lookalike local blocking is off. You can still save this now and turn the rule on later."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }
+
+@Composable
+private fun ActiveRulesPill(activeCount: Int) {
+    val label = when (activeCount) {
+        0 -> "All off"
+        1 -> "1 on"
+        else -> "$activeCount on"
+    }
+    val hasActiveRules = activeCount > 0
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (hasActiveRules) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (hasActiveRules) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
+
+private fun activeSpamRuleCount(state: CallShieldUiState): Int {
+    var count = 0
+    if (state.settings.autoBlockFailedVerification) count++
+    if (state.settings.blockWithheldNumbers) count++
+    if (state.settings.blockNeighborSpoofNumbers) count++
+    count += state.blockedPrefixEntries.size
+    count += state.allowedPrefixEntries.size
+    return count
+}
+
+private fun ownNumberSubtitle(state: CallShieldUiState): String =
+    when {
+        state.settings.blockNeighborSpoofNumbers && state.settings.ownNumber.isBlank() ->
+            "Add your number to finish lookalike local blocking."
+        state.settings.blockNeighborSpoofNumbers ->
+            "Saved only on this phone for lookalike local blocking."
+        else ->
+            "Optional. Saved only on this phone to spot lookalike local calls."
+    }
