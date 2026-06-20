@@ -24,14 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberRepositories
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
+import com.redwooddigital.callshield.ui.ActivityCallbackGate
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class ShareToBlockActivity : ComponentActivity() {
     private val databaseExecutor = Executors.newSingleThreadExecutor()
+    private val callbackGate = ActivityCallbackGate()
     private val repository by lazy { StoredNumberRepositories.forContext(this) }
     private var uiState by mutableStateOf(ShareToBlockUiState())
 
@@ -51,6 +54,7 @@ class ShareToBlockActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        callbackGate.markDestroyed()
         databaseExecutor.shutdown()
         super.onDestroy()
     }
@@ -58,7 +62,8 @@ class ShareToBlockActivity : ComponentActivity() {
     private fun blockSharedNumber() {
         val number = uiState.sharedNumber ?: return
         uiState = uiState.copy(isWorking = true, message = null)
-        databaseExecutor.execute {
+        val appContext = applicationContext
+        executeDatabaseTask {
             val existingEntry = repository.blockedEntries()
                 .firstOrNull { it.normalizedNumber == number.normalizedNumber }
             val plan = ShareBlockPlan.forExistingEntry(existingEntry)
@@ -67,8 +72,8 @@ class ShareToBlockActivity : ComponentActivity() {
             } else {
                 true
             }
-            if (saved && plan.createdBlockedRule) ScreeningRulesRefresher.refreshAsync(this)
-            runOnUiThread {
+            if (saved && plan.createdBlockedRule) ScreeningRulesRefresher.refreshAsync(appContext)
+            runOnUiThreadIfAlive {
                 uiState = uiState.copy(
                     isWorking = false,
                     saved = saved,
@@ -91,12 +96,13 @@ class ShareToBlockActivity : ComponentActivity() {
         val number = uiState.sharedNumber ?: return
         val plan = uiState.shareBlockPlan ?: return
         uiState = uiState.copy(isWorking = true, message = null)
-        databaseExecutor.execute {
+        val appContext = applicationContext
+        executeDatabaseTask {
             if (plan.createdBlockedRule) {
                 repository.deleteBlockedNumber(number.normalizedNumber)
-                ScreeningRulesRefresher.refreshAsync(this)
+                ScreeningRulesRefresher.refreshAsync(appContext)
             }
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 uiState = uiState.copy(
                     isWorking = false,
                     saved = false,
@@ -108,6 +114,23 @@ class ShareToBlockActivity : ComponentActivity() {
                     },
                 )
             }
+        }
+    }
+
+    private fun executeDatabaseTask(task: () -> Unit) {
+        if (!ShareToBlockLifecyclePolicy.canStartWork(callbackGate.isAlive, databaseExecutor.isShutdown)) return
+        try {
+            databaseExecutor.execute {
+                callbackGate.runIfAlive(task)
+            }
+        } catch (exception: RejectedExecutionException) {
+            if (callbackGate.isAlive) throw exception
+        }
+    }
+
+    private fun runOnUiThreadIfAlive(block: () -> Unit) {
+        runOnUiThread {
+            callbackGate.runIfAlive(block)
         }
     }
 }
