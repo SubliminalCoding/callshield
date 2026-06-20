@@ -1,5 +1,7 @@
 package com.redwooddigital.callshield.backup
 
+import com.redwooddigital.callshield.data.StoredNumberListType
+
 /**
  * Pure import-write policy, extracted so backup import behavior is JVM-unit-testable.
  * No Android imports.
@@ -15,15 +17,52 @@ object BackupImportPolicy {
     fun rawForUpsert(entry: BackupEntry): String =
         entry.normalizedNumber.ifBlank { entry.displayNumber }
 
+    fun writeEntries(
+        entries: List<BackupEntry>,
+        writeEntry: (entry: BackupEntry, raw: String) -> Boolean,
+    ): BackupImportWriteSummary {
+        var successful = 0
+        var failed = 0
+        for (entry in entries) {
+            if (!isSupportedListType(entry.listType)) {
+                failed++
+                continue
+            }
+            val raw = rawForUpsert(entry)
+            if (writeEntry(entry, raw)) {
+                successful++
+            } else {
+                failed++
+            }
+        }
+        return BackupImportWriteSummary(successful = successful, failed = failed)
+    }
+
+    fun isSupportedListType(listType: String): Boolean =
+        listType == StoredNumberListType.BLOCKED ||
+            listType == StoredNumberListType.ALLOWED ||
+            listType == StoredNumberListType.BLOCKED_PREFIX ||
+            listType == StoredNumberListType.ALLOWED_PREFIX
+
     /**
      * Run the import [writes], then run [refreshRules] to completion, THEN return.
      * Callers must not report import success before screening rules reflect the
      * imported numbers, or a call right after import can be decided from the old
      * rule set (callshield-2np).
      */
-    fun <R> finalizeImport(writes: () -> R, refreshRules: () -> Unit): R {
+    fun finalizeImport(
+        writes: () -> BackupImportWriteSummary,
+        refreshRules: () -> Boolean,
+    ): BackupImportWriteSummary {
         val result = writes()
-        refreshRules()
+        if (!refreshRules()) {
+            throw IllegalStateException("Imported rules could not be loaded for screening.")
+        }
         return result
     }
 }
+
+data class BackupImportWriteSummary(
+    val successful: Int,
+    val failed: Int,
+)

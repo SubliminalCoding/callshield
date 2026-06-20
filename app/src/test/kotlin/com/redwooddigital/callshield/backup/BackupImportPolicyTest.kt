@@ -3,6 +3,7 @@ package com.redwooddigital.callshield.backup
 import com.redwooddigital.callshield.data.StoredNumberInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class BackupImportPolicyTest {
@@ -47,11 +48,50 @@ class BackupImportPolicyTest {
         val events = mutableListOf<String>()
 
         val result = BackupImportPolicy.finalizeImport(
-            writes = { events += "writes"; "done" },
-            refreshRules = { events += "refresh" },
+            writes = { events += "writes"; BackupImportWriteSummary(successful = 1, failed = 0) },
+            refreshRules = { events += "refresh"; true },
         )
 
         assertEquals(listOf("writes", "refresh"), events)
-        assertEquals("done", result)
+        assertEquals(BackupImportWriteSummary(successful = 1, failed = 0), result)
+    }
+
+    @Test
+    fun refreshFailurePreventsSuccessResult() {
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            BackupImportPolicy.finalizeImport(
+                writes = { BackupImportWriteSummary(successful = 1, failed = 0) },
+                refreshRules = { false },
+            )
+        }
+
+        assertEquals("Imported rules could not be loaded for screening.", thrown.message)
+    }
+
+    @Test
+    fun countsOnlySuccessfulWrites() {
+        val good = entry(normalized = "+15551234567", display = "+15551234567")
+        val bad = entry(normalized = "5551234567", display = "555-123-4567")
+
+        val result = BackupImportPolicy.writeEntries(listOf(good, bad)) { _, raw ->
+            StoredNumberInput.normalizedOrNull(raw) != null
+        }
+
+        assertEquals(BackupImportWriteSummary(successful = 1, failed = 1), result)
+    }
+
+    @Test
+    fun rejectsUnsupportedListTypesBeforeWriting() {
+        val unknown = entry(normalized = "+15551234567", display = "+15551234567")
+            .copy(listType = "mystery")
+        var writes = 0
+
+        val result = BackupImportPolicy.writeEntries(listOf(unknown)) { _, _ ->
+            writes++
+            true
+        }
+
+        assertEquals(0, writes)
+        assertEquals(BackupImportWriteSummary(successful = 0, failed = 1), result)
     }
 }

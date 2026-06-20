@@ -268,31 +268,32 @@ private fun runImport(
         ).map { it.toBackupEntry() }
     val result = BackupMerge.merge(existing, backup.entries)
 
-    BackupImportPolicy.finalizeImport(
+    val writeSummary = BackupImportPolicy.finalizeImport(
         writes = {
-            for (entry in result.added) {
-                // Persist the authoritative E.164 number, not the (possibly
-                // local-format) display text, so valid rules actually save (kn7).
-                val raw = BackupImportPolicy.rawForUpsert(entry)
+            val summary = BackupImportPolicy.writeEntries(result.added) { entry, raw ->
                 when (entry.listType) {
                     StoredNumberListType.BLOCKED -> repo.upsertBlockedNumber(raw, entry.label)
                     StoredNumberListType.ALLOWED -> repo.upsertAllowedNumber(raw, entry.label)
                     StoredNumberListType.BLOCKED_PREFIX -> repo.upsertBlockedPrefix(raw)
                     StoredNumberListType.ALLOWED_PREFIX -> repo.upsertAllowedPrefix(raw)
+                    else -> false
                 }
             }
             backup.settings?.let { applySettings(it, settingsRepo, modeSettings) }
+            summary
         },
         // Refresh synchronously (we're on Dispatchers.IO) so screening reflects the
         // import before we report success — no stale-rules race (2np).
         refreshRules = { ScreeningRulesRefresher.refreshBlocking(context) },
     )
 
-    val added = result.added.size
+    val added = writeSummary.successful
     val skipped = result.skipped.size
+    val failed = writeSummary.failed
     BackupImportUiResult.success(
         "Imported $added ${plural(added, "rule")}." +
-            if (skipped > 0) " Skipped $skipped already on your lists." else "",
+            (if (skipped > 0) " Skipped $skipped already on your lists." else "") +
+            (if (failed > 0) " Skipped $failed invalid ${plural(failed, "rule")}." else ""),
     )
 }.getOrElse { BackupImportUiResult.failure("Couldn't import that file: ${it.message}") }
 
