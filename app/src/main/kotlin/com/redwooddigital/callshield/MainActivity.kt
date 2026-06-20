@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         screenedCallLogRepository = ScreenedCallLogRepository(
             CallShieldDatabase.getInstance(this).screenedCallLogDao()
         )
+        uiState = uiState.copy(showOnboarding = shouldShowOnboarding())
         actions = buildActions()
 
         setContent {
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
         onPickBlockedContact = ::pickBlockedContact,
         onBlockScreenedCall = ::blockScreenedCall,
         onAllowScreenedCall = ::allowScreenedCall,
+        onFinishOnboarding = ::finishOnboarding,
         onStartEditBlocked = { entry ->
             editingBlockedNumber = entry
             refresh()
@@ -196,6 +198,7 @@ class MainActivity : ComponentActivity() {
                     screenedCalls = log.take(20),
                     blockedCount = blockedCount,
                     editingNumber = editing,
+                    showOnboarding = shouldShowOnboarding(),
                 )
             }
         }
@@ -385,9 +388,22 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun shouldShowOnboarding(): Boolean =
+        !getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_ONBOARDING_SEEN, false)
+
+    private fun finishOnboarding() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ONBOARDING_SEEN, true)
+            .apply()
+        refresh()
+    }
+
     companion object {
         private const val REQUEST_SCREENING_ROLE = 1
         private const val REQUEST_PICK_BLOCKED_CONTACT = 2
+        private const val PREFS_NAME = "callshield_onboarding"
+        private const val KEY_ONBOARDING_SEEN = "seen"
 
         private val BLOCKED_DECISIONS = setOf(
             ScreenedCallLogPolicy.DECISION_REJECTED,

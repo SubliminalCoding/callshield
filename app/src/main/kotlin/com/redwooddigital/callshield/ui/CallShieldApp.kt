@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.redwooddigital.callshield.ui.screens.BlocklistScreen
 import com.redwooddigital.callshield.ui.screens.CallLogScreen
 import com.redwooddigital.callshield.ui.screens.HomeScreen
+import com.redwooddigital.callshield.ui.screens.OnboardingScreen
 import com.redwooddigital.callshield.ui.screens.SetupScreen
 import com.redwooddigital.callshield.ui.screens.SpamScreen
 import com.redwooddigital.callshield.ui.theme.CallShieldTheme
@@ -53,6 +54,15 @@ fun CallShieldApp(
     onMessageShown: () -> Unit,
 ) {
     CallShieldTheme {
+        if (state.showOnboarding) {
+            OnboardingScreen(
+                state = state,
+                actions = actions,
+                modifier = Modifier.fillMaxSize(),
+            )
+            return@CallShieldTheme
+        }
+
         var current by rememberSaveable { mutableStateOf(Destination.HOME) }
         val snackbarHostState = remember { SnackbarHostState() }
 

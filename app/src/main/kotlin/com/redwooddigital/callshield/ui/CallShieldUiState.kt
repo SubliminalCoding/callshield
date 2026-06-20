@@ -21,6 +21,7 @@ data class CallShieldUiState(
     val screenedCalls: List<ScreenedCallLogEntry> = emptyList(),
     val blockedCount: Int = 0,
     val editingNumber: StoredNumberEntry? = null,
+    val showOnboarding: Boolean = false,
 )
 
 data class CallShieldMessage(
@@ -40,6 +41,7 @@ class CallShieldActions(
     val onPickBlockedContact: () -> Unit,
     val onBlockScreenedCall: (ScreenedCallLogEntry) -> Unit,
     val onAllowScreenedCall: (ScreenedCallLogEntry) -> Unit,
+    val onFinishOnboarding: () -> Unit,
     val onStartEditBlocked: (StoredNumberEntry) -> Unit,
     val onCancelEdit: () -> Unit,
     val onRemoveBlocked: (StoredNumberEntry) -> Unit,
