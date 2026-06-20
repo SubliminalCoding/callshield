@@ -1,8 +1,6 @@
 package com.redwooddigital.callshield.ui.screens
 
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
@@ -31,6 +28,8 @@ import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.ShieldCheckIllustration
 import com.redwooddigital.callshield.ui.components.StatusHero
+import com.redwooddigital.callshield.ui.theme.CallShieldMotionScheme
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 import kotlinx.coroutines.delay
 
 @Composable
@@ -39,7 +38,7 @@ fun OnboardingScreen(
     actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
-    val reduceMotion = rememberReduceMotion()
+    val motion = CallShieldTheme.motion
     ScreenScaffold(modifier = modifier) {
         // Hero mark: the brand shield assembles itself, then the cards reveal in
         // sequence beneath it for a confident, guided first impression.
@@ -47,7 +46,7 @@ fun OnboardingScreen(
             ShieldCheckIllustration(size = 112.dp)
         }
 
-        RevealOnEntry(index = 0, reduceMotion = reduceMotion) {
+        RevealOnEntry(index = 0, motion = motion) {
             StatusHero(
                 isProtected = state.roleIsHeld,
                 blockedCount = state.blockedCount,
@@ -69,7 +68,7 @@ fun OnboardingScreen(
             )
         }
 
-        RevealOnEntry(index = 1, reduceMotion = reduceMotion) {
+        RevealOnEntry(index = 1, motion = motion) {
             SectionCard(
                 title = "What CallShield does",
                 subtitle = "CallShield checks incoming calls before they ring.",
@@ -83,7 +82,7 @@ fun OnboardingScreen(
             }
         }
 
-        RevealOnEntry(index = 2, reduceMotion = reduceMotion) {
+        RevealOnEntry(index = 2, motion = motion) {
             SectionCard(
                 title = "Profiles matter",
                 subtitle = "Set it up anywhere you answer calls.",
@@ -98,7 +97,7 @@ fun OnboardingScreen(
         }
 
         if (state.diagnostics.shouldPromptBatteryOptimization) {
-            RevealOnEntry(index = 3, reduceMotion = reduceMotion) {
+            RevealOnEntry(index = 3, motion = motion) {
                 SectionCard(
                     title = "Keep protection awake",
                     subtitle = "Optional, but helpful for reliability.",
@@ -120,7 +119,7 @@ fun OnboardingScreen(
             }
         }
 
-        RevealOnEntry(index = 4, reduceMotion = reduceMotion) {
+        RevealOnEntry(index = 4, motion = motion) {
             SectionCard(
                 title = if (state.roleIsHeld) "Setup complete" else "Turn on call protection",
                 subtitle = if (state.roleIsHeld) "You can start using CallShield now." else "Android will ask you to let CallShield check incoming calls.",
@@ -160,15 +159,20 @@ fun OnboardingScreen(
 @Composable
 private fun RevealOnEntry(
     index: Int,
-    reduceMotion: Boolean,
+    motion: CallShieldMotionScheme,
     content: @Composable () -> Unit,
 ) {
-    val anim = remember(reduceMotion) { Animatable(if (reduceMotion) 1f else 0f) }
-    LaunchedEffect(reduceMotion) {
-        if (!reduceMotion) {
+    val anim = remember(motion.animationsEnabled) {
+        Animatable(if (motion.animationsEnabled) 0f else 1f)
+    }
+    LaunchedEffect(motion.animationsEnabled) {
+        if (motion.animationsEnabled) {
             anim.snapTo(0f)
-            delay(index * 90L)
-            anim.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+            delay(motion.staggerDelayMillis(index, stepMillis = 90))
+            anim.animateTo(
+                1f,
+                tween(durationMillis = motion.emphasizedMillis, easing = motion.standardEasing),
+            )
         }
     }
     Box(
@@ -180,18 +184,5 @@ private fun RevealOnEntry(
             },
     ) {
         content()
-    }
-}
-
-/** True when the user has turned system animations off (accessibility). */
-@Composable
-private fun rememberReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) == 0f
     }
 }

@@ -105,6 +105,9 @@ private val LocalCallShieldExtraColors = staticCompositionLocalOf { LightExtraCo
 object CallShieldTheme {
     val extraColors: CallShieldExtraColors
         @Composable get() = LocalCallShieldExtraColors.current
+
+    val motion: CallShieldMotionScheme
+        @Composable get() = LocalCallShieldMotion.current
 }
 
 @Composable
@@ -114,8 +117,12 @@ fun CallShieldTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
     val extraColors = if (darkTheme) DarkExtraColors else LightExtraColors
+    val motion = rememberCallShieldMotionScheme()
 
-    CompositionLocalProvider(LocalCallShieldExtraColors provides extraColors) {
+    CompositionLocalProvider(
+        LocalCallShieldExtraColors provides extraColors,
+        LocalCallShieldMotion provides motion,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = CallShieldTypography,

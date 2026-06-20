@@ -1,8 +1,6 @@
 package com.redwooddigital.callshield.ui.screens
 
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.BlockedCallChartData
@@ -46,6 +43,8 @@ import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.ShieldCheckIllustration
 import com.redwooddigital.callshield.ui.components.StatusHero
+import com.redwooddigital.callshield.ui.theme.CallShieldMotionScheme
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 import kotlinx.coroutines.delay
 
 @Composable
@@ -128,7 +127,7 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
         )
     }
 
-    val reduceMotion = rememberReduceMotion()
+    val motion = CallShieldTheme.motion
     val chartData = remember(stats.recentDays) { BlockedCallChartData.from(stats.recentDays) }
 
     SectionCard(
@@ -167,7 +166,7 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
         BlockedTrend(
             stats = stats,
             chartData = chartData,
-            reduceMotion = reduceMotion,
+            reduceMotion = !motion.animationsEnabled,
             modifier = Modifier.padding(top = 20.dp),
         )
 
@@ -186,25 +185,11 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
                         caller = caller,
                         shareOfTop = caller.blockedCount.toFloat() / topCount,
                         index = index,
-                        reduceMotion = reduceMotion,
+                        motion = motion,
                     )
                 }
             }
         }
-    }
-}
-
-/** True when the user has turned system animations off (accessibility). */
-@Composable
-private fun rememberReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        val scale = Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        )
-        scale == 0f
     }
 }
 
@@ -298,24 +283,27 @@ private fun TopOffenderCard(
     caller: BlockedCaller,
     shareOfTop: Float,
     index: Int,
-    reduceMotion: Boolean,
+    motion: CallShieldMotionScheme,
 ) {
     // Staggered entrance: each card eases up + fades in just after the one above.
-    val entrance = remember(caller, reduceMotion) {
-        Animatable(if (reduceMotion) 1f else 0f)
+    val entrance = remember(caller, motion.animationsEnabled) {
+        Animatable(if (motion.animationsEnabled) 0f else 1f)
     }
-    LaunchedEffect(caller, reduceMotion) {
-        if (!reduceMotion) {
+    LaunchedEffect(caller, motion.animationsEnabled) {
+        if (motion.animationsEnabled) {
             entrance.snapTo(0f)
-            delay(index * 70L)
-            entrance.animateTo(1f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
+            delay(motion.staggerDelayMillis(index))
+            entrance.animateTo(
+                1f,
+                tween(durationMillis = motion.emphasizedMillis, easing = motion.standardEasing),
+            )
         }
     }
     // The share bar grows from empty to its proportion of the worst offender.
     val barTarget = shareOfTop.coerceIn(0f, 1f)
     val barFill by animateFloatAsState(
-        targetValue = if (reduceMotion) barTarget else barTarget * entrance.value,
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        targetValue = if (motion.animationsEnabled) barTarget * entrance.value else barTarget,
+        animationSpec = tween(durationMillis = motion.emphasizedMillis, easing = motion.standardEasing),
         label = "offenderBar",
     )
 

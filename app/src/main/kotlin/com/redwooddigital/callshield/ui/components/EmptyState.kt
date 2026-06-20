@@ -1,6 +1,7 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 
 /**
  * Warm, helpful empty state — never a blank screen. A friendly icon medallion, a
@@ -38,10 +40,16 @@ fun EmptyState(
     illustration: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
+    val motion = CallShieldTheme.motion
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize()
+            .animateContentSize(
+                animationSpec = tween(
+                    durationMillis = motion.standardMillis,
+                    easing = motion.standardEasing,
+                ),
+            )
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

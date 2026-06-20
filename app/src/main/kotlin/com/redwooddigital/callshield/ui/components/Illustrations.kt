@@ -1,9 +1,7 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -11,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -25,6 +22,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.ui.theme.CallShieldMotionScheme
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
+import com.redwooddigital.callshield.ui.theme.rememberReduceMotion
 
 /**
  * On-brand, asset-free vector illustrations drawn on a single Compose [Canvas].
@@ -44,7 +44,8 @@ fun ShieldCheckIllustration(
     modifier: Modifier = Modifier,
     size: Dp = 96.dp,
 ) {
-    val reduceMotion = rememberIllustrationReduceMotion()
+    val reduceMotion = rememberReduceMotion()
+    val motion = CallShieldTheme.motion
     val fillTop = MaterialTheme.colorScheme.primary
     val fillBottom = MaterialTheme.colorScheme.secondary
     val checkColor = MaterialTheme.colorScheme.onPrimary
@@ -54,7 +55,10 @@ fun ShieldCheckIllustration(
     LaunchedEffect(reduceMotion) {
         if (!reduceMotion) {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(durationMillis = 720, easing = FastOutSlowInEasing))
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = motion.longMillis, easing = motion.standardEasing),
+            )
         }
     }
 
@@ -98,7 +102,7 @@ fun EmptyBlocklistIllustration(
     val plusColor = MaterialTheme.colorScheme.onPrimary
     val ringColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
 
-    val progress = entranceProgress(rememberIllustrationReduceMotion())
+    val progress = entranceProgress(rememberReduceMotion(), CallShieldTheme.motion)
 
     Canvas(modifier = modifier.size(size)) {
         val p = progress
@@ -136,7 +140,7 @@ fun EmptyCallLogIllustration(
     val glyph = MaterialTheme.colorScheme.onPrimary
     val ringColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
 
-    val progress = entranceProgress(rememberIllustrationReduceMotion())
+    val progress = entranceProgress(rememberReduceMotion(), CallShieldTheme.motion)
 
     Canvas(modifier = modifier.size(size)) {
         val p = progress
@@ -173,28 +177,17 @@ fun EmptyCallLogIllustration(
     }
 }
 
-/** True when the user has turned system animations off (accessibility). Kept
- *  file-private so it never collides with the swarm's motion-system module. */
-@Composable
-private fun rememberIllustrationReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) == 0f
-    }
-}
-
 /** Shared scale+fade entrance driver for the simpler illustrations. */
 @Composable
-private fun entranceProgress(reduceMotion: Boolean): Float {
+private fun entranceProgress(reduceMotion: Boolean, motion: CallShieldMotionScheme): Float {
     val anim = remember(reduceMotion) { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(reduceMotion) {
         if (!reduceMotion) {
             anim.snapTo(0f)
-            anim.animateTo(1f, tween(durationMillis = 560, easing = FastOutSlowInEasing))
+            anim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = motion.emphasizedMillis, easing = motion.standardEasing),
+            )
         }
     }
     return anim.value

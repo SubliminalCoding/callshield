@@ -1,6 +1,7 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 
 /**
  * One entry in a number/prefix list. Shows the human-friendly number with an
@@ -34,10 +36,16 @@ fun NumberRow(
     onEdit: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
+    val motion = CallShieldTheme.motion
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .animateContentSize(
+                animationSpec = tween(
+                    durationMillis = motion.standardMillis,
+                    easing = motion.standardEasing,
+                ),
+            ),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 1.dp,

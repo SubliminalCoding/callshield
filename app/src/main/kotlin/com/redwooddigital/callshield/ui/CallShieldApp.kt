@@ -1,12 +1,6 @@
 package com.redwooddigital.callshield.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -46,6 +40,7 @@ import com.redwooddigital.callshield.ui.screens.OnboardingScreen
 import com.redwooddigital.callshield.ui.screens.SetupScreen
 import com.redwooddigital.callshield.ui.screens.SpamScreen
 import com.redwooddigital.callshield.ui.theme.CallShieldTheme
+import com.redwooddigital.callshield.ui.theme.screenTransform
 
 private enum class Destination(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Filled.Home),
@@ -76,6 +71,7 @@ fun CallShieldApp(
 
         var current by rememberSaveable { mutableStateOf(Destination.HOME) }
         val snackbarHostState = remember { SnackbarHostState() }
+        val motion = CallShieldTheme.motion
 
         LaunchedEffect(message?.id) {
             if (message != null) {
@@ -134,20 +130,10 @@ fun CallShieldApp(
             AnimatedContent(
                 targetState = current,
                 transitionSpec = {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    val incomingOffset: (Int) -> Int = { width ->
-                        if (forward) width / 10 else -width / 10
-                    }
-                    val outgoingOffset: (Int) -> Int = { width ->
-                        if (forward) -width / 16 else width / 16
-                    }
-                    (
-                        fadeIn(animationSpec = tween(160)) +
-                            slideInHorizontally(animationSpec = tween(180), initialOffsetX = incomingOffset)
-                        ) togetherWith (
-                        fadeOut(animationSpec = tween(110)) +
-                            slideOutHorizontally(animationSpec = tween(110), targetOffsetX = outgoingOffset)
-                        )
+                    motion.screenTransform(
+                        initialOrdinal = initialState.ordinal,
+                        targetOrdinal = targetState.ordinal,
+                    )
                 },
                 label = "screen transition",
             ) { destination ->

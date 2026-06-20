@@ -2,7 +2,12 @@ package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +23,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 
 /**
  * A plain-language switch row: bold title, helpful one-line description, and a
@@ -41,16 +49,26 @@ fun ToggleCard(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val motion = CallShieldTheme.motion
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = motion.pressedScale(pressed, enabled),
+        animationSpec = tween(durationMillis = motion.quickMillis, easing = motion.standardEasing),
+        label = "toggleCardPressedScale",
+    )
     val containerColor by animateColorAsState(
         targetValue = if (checked) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
+        animationSpec = tween(durationMillis = motion.standardMillis, easing = motion.standardEasing),
         label = "toggleCardContainer",
     )
     val shadowElevation by animateDpAsState(
         targetValue = if (checked) 4.dp else 1.dp,
+        animationSpec = tween(durationMillis = motion.standardMillis, easing = motion.standardEasing),
         label = "toggleCardShadow",
     )
     val borderColor by animateColorAsState(
@@ -59,11 +77,17 @@ fun ToggleCard(
         } else {
             MaterialTheme.colorScheme.outlineVariant
         },
+        animationSpec = tween(durationMillis = motion.standardMillis, easing = motion.standardEasing),
         label = "toggleCardBorder",
     )
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shape = MaterialTheme.shapes.medium,
         color = containerColor,
         tonalElevation = if (checked) 2.dp else 1.dp,
@@ -79,6 +103,8 @@ fun ToggleCard(
                 .toggleable(
                     value = checked,
                     enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
                 )

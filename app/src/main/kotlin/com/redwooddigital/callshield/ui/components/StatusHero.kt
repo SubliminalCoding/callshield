@@ -2,7 +2,7 @@ package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +54,7 @@ fun StatusHero(
     onAction: (() -> Unit)? = null,
 ) {
     val extra = CallShieldTheme.extraColors
+    val motion = CallShieldTheme.motion
     val gradient = if (isProtected) {
         Brush.verticalGradient(listOf(extra.heroGradientTop, extra.heroGradientBottom))
     } else {
@@ -72,11 +73,12 @@ fun StatusHero(
     val indicatorColor = if (isProtected) extra.protected else extra.paused
     val animatedCount by animateIntAsState(
         targetValue = blockedCount,
-        animationSpec = spring(),
+        animationSpec = tween(durationMillis = motion.emphasizedMillis, easing = motion.standardEasing),
         label = "blockedCount",
     )
     val animatedIndicatorColor by animateColorAsState(
         targetValue = indicatorColor,
+        animationSpec = tween(durationMillis = motion.standardMillis, easing = motion.standardEasing),
         label = "indicatorColor",
     )
 

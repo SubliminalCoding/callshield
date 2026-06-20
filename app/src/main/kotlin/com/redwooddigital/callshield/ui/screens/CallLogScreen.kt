@@ -1,11 +1,6 @@
 package com.redwooddigital.callshield.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +32,8 @@ import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.SecondaryButton
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
+import com.redwooddigital.callshield.ui.theme.expandFadeTransform
 import java.text.DateFormat
 import java.util.Date
 
@@ -46,6 +43,7 @@ fun CallLogScreen(
     actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
+    val motion = CallShieldTheme.motion
     val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     val blockedNumbers = remember(state.blockedEntries) {
         state.blockedEntries.map { it.normalizedNumber }.toSet()
@@ -75,7 +73,7 @@ fun CallLogScreen(
             AnimatedContent(
                 targetState = state.screenedCalls.isEmpty(),
                 transitionSpec = {
-                    (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically())
+                    motion.expandFadeTransform()
                 },
                 label = "call log state",
             ) { isEmpty ->

@@ -1,7 +1,6 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.BlockedCallChartData
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 
 /**
  * Premium gradient area chart of calls-blocked-over-time, drawn on a single
@@ -39,6 +39,7 @@ fun BlockedCallsChart(
     reduceMotion: Boolean = false,
     height: Dp = 132.dp,
 ) {
+    val motion = CallShieldTheme.motion
     val lineColor = MaterialTheme.colorScheme.primary
     val fillTop = lineColor.copy(alpha = 0.34f)
     val fillBottom = lineColor.copy(alpha = 0f)
@@ -54,7 +55,7 @@ fun BlockedCallsChart(
             reveal.snapTo(0f)
             reveal.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = motion.chartMillis, easing = motion.standardEasing),
             )
         }
     }

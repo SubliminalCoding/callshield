@@ -1,11 +1,6 @@
 package com.redwooddigital.callshield.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +47,8 @@ import com.redwooddigital.callshield.ui.components.NumberRow
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
+import com.redwooddigital.callshield.ui.theme.expandFadeTransform
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +57,7 @@ fun BlocklistScreen(
     actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
+    val motion = CallShieldTheme.motion
     val editing = state.editingNumber
     val blockedNumbers = remember(state.blockedEntries) {
         state.blockedEntries.map { it.normalizedNumber }.toSet()
@@ -135,7 +133,7 @@ fun BlocklistScreen(
             AnimatedContent(
                 targetState = state.blockedEntries.isEmpty(),
                 transitionSpec = {
-                    (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically())
+                    motion.expandFadeTransform()
                 },
                 label = "blocked list state",
             ) { isEmpty ->

@@ -1,6 +1,7 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 
 /**
  * The workhorse container of the kit. A rounded, subtly elevated surface that
@@ -34,10 +36,16 @@ fun SectionCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val motion = CallShieldTheme.motion
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .animateContentSize(
+                animationSpec = tween(
+                    durationMillis = motion.standardMillis,
+                    easing = motion.standardEasing,
+                ),
+            ),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,

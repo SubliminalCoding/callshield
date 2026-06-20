@@ -1,6 +1,7 @@
 package com.redwooddigital.callshield.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.redwooddigital.callshield.ui.theme.CallShieldTheme
 
 /**
  * Confident, full-emphasis primary action. Tall touch target (>=48dp), bold
@@ -36,10 +38,12 @@ fun PrimaryButton(
     icon: ImageVector? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
 ) {
+    val motion = CallShieldTheme.motion
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.985f else 1f,
+        targetValue = motion.pressedScale(pressed, enabled),
+        animationSpec = tween(durationMillis = motion.quickMillis, easing = motion.standardEasing),
         label = "primaryButtonPressedScale",
     )
 
@@ -91,10 +95,12 @@ fun SecondaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
+    val motion = CallShieldTheme.motion
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.985f else 1f,
+        targetValue = motion.pressedScale(pressed, enabled),
+        animationSpec = tween(durationMillis = motion.quickMillis, easing = motion.standardEasing),
         label = "secondaryButtonPressedScale",
     )
 
