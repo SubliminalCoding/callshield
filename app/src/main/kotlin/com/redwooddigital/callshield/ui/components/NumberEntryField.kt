@@ -42,9 +42,12 @@ fun NumberEntryField(
     onSecondary: (() -> Unit)? = null,
     allowPaste: Boolean = false,
     onPickContact: (() -> Unit)? = null,
+    errorText: String = "Enter a phone number like (555) 123-4567, or add a country code.",
+    formatInput: (String) -> String = PhoneNumberEntryFormatter::formatForEditing,
+    valueForSubmit: (String) -> String = PhoneNumberEntryFormatter::valueForSubmit,
 ) {
     var text by remember(resetKey) {
-        mutableStateOf(PhoneNumberEntryFormatter.formatForEditing(initialValue))
+        mutableStateOf(formatInput(initialValue))
     }
     var error by remember(resetKey) { mutableStateOf<String?>(null) }
     val clipboardManager = LocalClipboardManager.current
@@ -53,7 +56,7 @@ fun NumberEntryField(
         OutlinedTextField(
             value = text,
             onValueChange = {
-                text = PhoneNumberEntryFormatter.formatForEditing(it)
+                text = formatInput(it)
                 error = null
             },
             label = { Text(label) },
@@ -78,7 +81,7 @@ fun NumberEntryField(
                             if (pasted.isBlank()) {
                                 error = "Nothing copied yet."
                             } else {
-                                text = PhoneNumberEntryFormatter.formatForEditing(pasted)
+                                text = formatInput(pasted)
                                 error = null
                             }
                         },
@@ -102,9 +105,9 @@ fun NumberEntryField(
             PrimaryButton(
                 text = buttonText,
                 onClick = {
-                    val raw = PhoneNumberEntryFormatter.valueForSubmit(text)
+                    val raw = valueForSubmit(text)
                     if (StoredNumberInput.normalizedOrNull(raw) == null) {
-                        error = "Enter a phone number like (555) 123-4567, or add a country code."
+                        error = errorText
                         return@PrimaryButton
                     }
                     error = null

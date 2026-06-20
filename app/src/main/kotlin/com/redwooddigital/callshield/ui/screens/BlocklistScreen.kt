@@ -78,7 +78,7 @@ fun BlocklistScreen(
                 secondaryButtonText = if (editing != null) "Cancel" else null,
                 onSecondary = if (editing != null) actions.onCancelEdit else null,
                 allowPaste = true,
-                onPickContact = actions.onPickBlockedContact,
+                onPickContact = if (editing == null) actions.onPickBlockedContact else null,
             )
         }
 

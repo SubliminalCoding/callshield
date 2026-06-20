@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
 import com.redwooddigital.callshield.ui.components.NumberRow
@@ -88,6 +89,9 @@ fun SpamScreen(
                 placeholder = "+44",
                 buttonText = "Block range",
                 onSubmit = actions.onAddBlockedPrefix,
+                errorText = "Enter a range like +44 or +1 555.",
+                formatInput = { it },
+                valueForSubmit = { it.trim() },
             )
             PrefixList(
                 entries = state.blockedPrefixEntries,
@@ -107,6 +111,9 @@ fun SpamScreen(
                 placeholder = "+44 20",
                 buttonText = "Allow range",
                 onSubmit = actions.onAddAllowedPrefix,
+                errorText = "Enter a range like +44 or +1 555.",
+                formatInput = { it },
+                valueForSubmit = { it.trim() },
             )
             PrefixList(
                 entries = state.allowedPrefixEntries,
@@ -160,7 +167,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
         OutlinedTextField(
             value = text,
             onValueChange = {
-                text = it
+                text = PhoneNumberEntryFormatter.formatForEditing(it)
                 error = null
             },
             label = { Text("Your phone number") },
@@ -176,7 +183,7 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
             PrimaryButton(
                 text = "Save your number",
                 onClick = {
-                    val raw = text.trim()
+                    val raw = PhoneNumberEntryFormatter.valueForSubmit(text)
                     if (raw.isNotBlank() && StoredNumberInput.normalizedOrNull(raw) == null) {
                         error = "Enter a phone number like (555) 123-4567, or add a country code."
                         return@PrimaryButton
