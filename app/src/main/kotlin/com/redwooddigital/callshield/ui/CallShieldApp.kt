@@ -104,7 +104,7 @@ fun CallShieldApp(
                             icon = {
                                 Icon(
                                     imageVector = destination.icon,
-                                    contentDescription = destination.label,
+                                    contentDescription = null,
                                 )
                             },
                             label = { Text(destination.label) },
