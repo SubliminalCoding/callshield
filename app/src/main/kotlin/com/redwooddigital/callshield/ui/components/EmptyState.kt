@@ -1,5 +1,6 @@
 package com.redwooddigital.callshield.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +35,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .animateContentSize()
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -42,6 +44,8 @@ fun EmptyState(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.size(72.dp),
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
