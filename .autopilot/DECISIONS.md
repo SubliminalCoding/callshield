@@ -15,12 +15,13 @@ a second phone. This box has no device/emulator.
 - Alt: set up an Android emulator on the Spark for simulated-call tests (partial;
   you chose to skip this).
 
-### 2. Release signing keystore (bead callshield-2bx)
-A release APK needs a signing key. Don't paste secrets in chat.
-- **Recommended:** generate/provide a keystore at `~/secrets/callshield-release.jks`
-  and put credentials in `~/.gradle/gradle.properties` (or a `keystore.properties`
-  the build reads, gitignored). Loop will wire signing config to read them.
-- Alt: ship debug-signed for personal sideload only (no release signing yet).
+### 2. Release signing keystore (bead callshield-2bx) — RESOLVED 2026-06-19
+Autopilot generated a 4096-bit RSA keystore at `~/secrets/callshield-release.jks`
+(creds in `~/.gradle/gradle.properties`, outside the repo). Signed R8 release APK
+builds green. **Action for Matt only if distributing publicly:** the app's update
+identity is tied to this key — if you want a different key for the store, swap it
+BEFORE first public upload (you can't change it after). For personal sideload,
+nothing to do.
 
 ### 3. Distribution channel (beads callshield-1rv / -2rg)
 Affects privacy-policy wording, applicationId finality, and release config.
