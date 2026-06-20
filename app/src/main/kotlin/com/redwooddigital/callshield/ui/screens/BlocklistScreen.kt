@@ -42,6 +42,7 @@ import com.redwooddigital.callshield.ui.BlockWinMoment
 import com.redwooddigital.callshield.ui.BlockWinMomentTrigger
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
 import com.redwooddigital.callshield.ui.components.BlockWinMomentOverlay
 import com.redwooddigital.callshield.ui.components.EmptyBlocklistIllustration
 import com.redwooddigital.callshield.ui.components.EmptyState
@@ -73,7 +74,11 @@ fun BlocklistScreen(
     }
     val recentBlockableCalls = remember(state.screenedCalls, blockedNumbers) {
         state.screenedCalls
-            .filter { it.normalizedNumber != null && it.normalizedNumber !in blockedNumbers }
+            .filter { entry ->
+                ScreenedCallLogNumber.savableValue(entry)
+                    ?.let { it !in blockedNumbers }
+                    ?: false
+            }
             .take(3)
     }
     var labelText by remember(editing?.normalizedNumber) {
@@ -129,9 +134,8 @@ fun BlocklistScreen(
                         RecentCallBlockRow(
                             entry = entry,
                             onBlock = {
-                                actions.onSubmitBlockedNumber(
-                                    entry.normalizedNumber ?: entry.rawNumber.orEmpty(),
-                                )
+                                ScreenedCallLogNumber.savableValue(entry)
+                                    ?.let(actions.onSubmitBlockedNumber)
                                 celebrate(BlockWinMomentTrigger.RECENT_CALL_BLOCKED)
                             },
                         )

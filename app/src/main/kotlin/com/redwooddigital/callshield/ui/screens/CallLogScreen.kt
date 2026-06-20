@@ -28,11 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
-import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.ui.BlockWinMoment
 import com.redwooddigital.callshield.ui.BlockWinMomentTrigger
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
 import com.redwooddigital.callshield.ui.components.BlockWinMomentOverlay
 import com.redwooddigital.callshield.ui.components.EmptyCallLogIllustration
 import com.redwooddigital.callshield.ui.components.EmptyState
@@ -141,7 +141,7 @@ private fun CallLogRow(
     onAllow: () -> Unit,
 ) {
     val blockedByCallShield = entry.decision != com.redwooddigital.callshield.screening.ScreenedCallLogPolicy.DECISION_ALLOWED
-    val savable = entry.normalizedNumber?.let { StoredNumberInput.normalizedOrNull(it) != null } == true
+    val savable = ScreenedCallLogNumber.savableValue(entry) != null
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

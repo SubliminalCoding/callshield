@@ -25,7 +25,6 @@ import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.ScreenedCallLogRepository
 import com.redwooddigital.callshield.data.ScreeningModeSettings
 import com.redwooddigital.callshield.data.StoredNumberEntry
-import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.data.StoredNumberRepository
 import com.redwooddigital.callshield.reliability.BatteryOptimizationPromptPolicy
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
@@ -43,6 +42,7 @@ import com.redwooddigital.callshield.ui.CallShieldMessage
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PermissionPromptOutcome
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
+import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
 import com.redwooddigital.callshield.ui.permissionPromptOutcome
 import com.redwooddigital.callshield.ui.shouldDirectToSettings
 import java.util.concurrent.Executors
@@ -271,7 +271,7 @@ class MainActivity : ComponentActivity() {
                         postNotificationsGranted = notificationsGranted,
                         blocklistCountLoaded = true,
                         totalStoredRuleCount = totalStoredRuleCount,
-                        ruleSummary = BlockDecider.debugRuleSummary(),
+                        ruleSummary = BlockDecider.debugRuleSummary(diagnosticRuleSets),
                         ruleSets = diagnosticRuleSets,
                         batteryOptimizationExempt = batteryOptimizationExempt,
                         shouldPromptBatteryOptimization =
@@ -535,8 +535,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savableLogNumber(entry: ScreenedCallLogEntry): String? {
-        val raw = entry.normalizedNumber ?: entry.rawNumber?.let(PhoneNumberEntryFormatter::valueForSubmit)
-        return raw?.takeIf { StoredNumberInput.normalizedOrNull(it) != null }
+        return ScreenedCallLogNumber.savableValue(entry)
     }
 
     private fun restoreBlockedNumber(entry: StoredNumberEntry) {
