@@ -25,6 +25,44 @@ class BlockDeciderTest {
         assertFalse(BlockDecider.shouldBlock("+15559999999"))
     }
 
+    // --- Cross-format matching: carriers deliver caller ID inconsistently, so a
+    // number stored one way must still block when it arrives in another format. ---
+
+    @Test
+    fun blocksWhenStoredE164ButIncomingHasNoCountryCode() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+12405550199")))
+        assertTrue(BlockDecider.shouldBlock("2405550199"))      // national, no +1
+        assertTrue(BlockDecider.shouldBlock("12405550199"))     // no leading +
+        assertTrue(BlockDecider.shouldBlock("+1 240-555-0199")) // formatted E.164
+    }
+
+    @Test
+    fun blocksWhenStoredNationalButIncomingE164() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("2405550199")))
+        assertTrue(BlockDecider.shouldBlock("+12405550199"))
+        assertTrue(BlockDecider.shouldBlock("12405550199"))
+    }
+
+    @Test
+    fun blocksInternationalNumberAcrossFormats() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+442079460111")))
+        assertTrue(BlockDecider.shouldBlock("442079460111"))
+    }
+
+    @Test
+    fun doesNotMatchDifferentNumberWithSharedPrefix() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+12405550199")))
+        assertFalse(BlockDecider.shouldBlock("+12405550200"))
+    }
+
+    @Test
+    fun numbersMatchHelperHandlesCountryCodeVariants() {
+        assertTrue(BlockDecider.numbersMatch("+12405550199", "2405550199"))
+        assertTrue(BlockDecider.numbersMatch("2405550199", "+1 (240) 555-0199"))
+        assertFalse(BlockDecider.numbersMatch("+12405550199", "+12405550200"))
+        assertFalse(BlockDecider.numbersMatch("", "2405550199"))
+    }
+
     @Test
     fun allowsWhenBlocklistEmpty() {
         assertFalse(BlockDecider.shouldBlock("+15551234567"))

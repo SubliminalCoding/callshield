@@ -12,7 +12,10 @@ import java.util.concurrent.TimeUnit
 
 object ScreeningRulesRefresher {
     private const val TAG = "ScreeningRulesRefresher"
-    private const val REFRESH_TIMEOUT_MILLIS = 2_000L
+
+    // Within Android's 5s screening budget. Cold-start DB open + first query can
+    // exceed 2s, which previously yielded EMPTY rules -> the call was allowed.
+    private const val REFRESH_TIMEOUT_MILLIS = 4_000L
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "callshield-rules-refresh").apply {

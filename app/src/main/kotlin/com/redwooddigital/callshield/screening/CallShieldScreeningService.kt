@@ -4,6 +4,7 @@ import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.telecom.Connection
+import android.util.Log
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 
 /**
@@ -37,12 +38,25 @@ class CallShieldScreeningService : CallScreeningService() {
             block = decision.shouldBlock,
             settings = settings,
         )
+
+        // Diagnostic: shows exactly what the OS hands us vs. what we have loaded.
+        // `adb logcat -s CallShield` while a test call comes in pinpoints any
+        // caller-number / rule-loading mismatch (incl. GrapheneOS-specific behavior).
+        Log.i(
+            TAG,
+            "onScreenCall handle=${callDetails.handle} number=$number " +
+                "verstat=$callerVerificationStatus block=${decision.shouldBlock} " +
+                "rule=${decision.rule} | ${BlockDecider.debugRuleSummary()}",
+        )
+
         ScreenedCallLogger.recordAsync(this, number, flags, decision.rule)
 
         respondToCall(callDetails, buildResponse(flags))
     }
 
     companion object {
+        private const val TAG = "CallShield"
+
         fun decisionForScreenedNumber(
             number: String?,
             settings: CallHandlingSettings,

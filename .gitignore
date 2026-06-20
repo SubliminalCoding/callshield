@@ -13,3 +13,6 @@ captures/
 .ntm/
 .beads/.br_history/
 MARCHING_ORDERS.md
+
+# bv (beads viewer) local config and caches
+.bv/

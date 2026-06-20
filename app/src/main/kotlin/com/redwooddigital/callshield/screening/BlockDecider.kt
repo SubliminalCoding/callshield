@@ -53,10 +53,15 @@ object BlockDecider {
         //   1. allowlist  -> always allow
         //   2. blocklist  -> always block (even if the number is a contact)
         if (normalized.isNotEmpty()) {
-            if (normalized in currentRules.allowedNumbers) return BlockDecision.ALLOWLIST
-            if (normalized in currentRules.blockedNumbers) return BlockDecision.block(BlockRule.NUMBER_LIST, 100)
-            if (currentRules.allowedPrefixes.any { normalized.startsWith(it) }) return BlockDecision.ALLOWLIST
-            if (currentRules.blockedPrefixes.any { normalized.startsWith(it) }) {
+            if (currentRules.allowedNumbers.any { numbersMatch(it, rawNumber) }) return BlockDecision.ALLOWLIST
+            if (currentRules.blockedNumbers.any { numbersMatch(it, rawNumber) }) {
+                return BlockDecision.block(BlockRule.NUMBER_LIST, 100)
+            }
+            val incomingDigits = digitsOnly(rawNumber)
+            if (currentRules.allowedPrefixes.any { incomingDigits.startsWith(digitsOnly(it)) }) {
+                return BlockDecision.ALLOWLIST
+            }
+            if (currentRules.blockedPrefixes.any { incomingDigits.startsWith(digitsOnly(it)) }) {
                 return BlockDecision.block(BlockRule.PREFIX, 80)
             }
         }
@@ -83,7 +88,7 @@ object BlockDecider {
         // allowlist, handled above). Unknown/withheld callers — whose number
         // normalizes to empty — are not contacts, so they are blocked.
         if (currentRules.contactsOnlyMode) {
-            return if (normalized.isEmpty() || normalized !in currentRules.contactNumbers) {
+            return if (normalized.isEmpty() || currentRules.contactNumbers.none { numbersMatch(it, rawNumber) }) {
                 BlockDecision.block(BlockRule.CONTACTS_ONLY, 50)
             } else {
                 BlockDecision.ALLOWED
@@ -100,6 +105,47 @@ object BlockDecider {
                 if (c.isDigit() || c == '+') append(c)
             }
         }
+
+    /** Digits only — drops '+', spaces, dashes, parens. */
+    fun digitsOnly(number: String): String = number.filter { it.isDigit() }
+
+    /**
+     * National significant digits: drops a leading NANP country code "1" from an
+     * 11-digit number so "+1 240 555 0199", "1-240-555-0199" and "(240) 555-0199"
+     * all reduce to the same key.
+     */
+    private fun significantDigits(number: String): String {
+        val d = digitsOnly(number)
+        return if (d.length == 11 && d.startsWith("1")) d.substring(1) else d
+    }
+
+    /**
+     * True if two phone numbers refer to the same line despite formatting and
+     * country-code differences. Carriers deliver caller ID inconsistently
+     * (sometimes "+1..." E.164, sometimes national "..." with no country code),
+     * so exact-string matching silently fails to block. We compare on digits,
+     * then on NANP significant digits, then fall back to a suffix match of the
+     * national significant number (>= 7 digits) — the standard heuristic.
+     */
+    fun numbersMatch(storedNumber: String, incomingNumber: String): Boolean {
+        val a = digitsOnly(storedNumber)
+        val b = digitsOnly(incomingNumber)
+        if (a.isEmpty() || b.isEmpty()) return false
+        if (a == b) return true
+        val sa = significantDigits(storedNumber)
+        val sb = significantDigits(incomingNumber)
+        if (sa.isNotEmpty() && sa == sb) return true
+        val shorter = if (sa.length <= sb.length) sa else sb
+        val longer = if (sa.length <= sb.length) sb else sa
+        return shorter.length >= 7 && longer.endsWith(shorter)
+    }
+
+    /** Diagnostic snapshot of the loaded rules (for logcat debugging). */
+    fun debugRuleSummary(): String {
+        val r = ruleSets
+        return "blocked=${r.blockedNumbers.size}${r.blockedNumbers} allowed=${r.allowedNumbers.size} " +
+            "blockedPrefix=${r.blockedPrefixes.size} contactsOnly=${r.contactsOnlyMode}"
+    }
 
     private fun isNeighborSpoof(normalizedIncoming: String, normalizedOwnNumber: String): Boolean {
         val incomingNanp = nanpSubscriberDigits(normalizedIncoming) ?: return false
