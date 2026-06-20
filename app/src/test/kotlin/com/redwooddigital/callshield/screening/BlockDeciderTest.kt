@@ -99,6 +99,22 @@ class BlockDeciderTest {
     }
 
     @Test
+    fun debugRuleSummaryCanUseFreshRuleSnapshot() {
+        BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = emptySet()))
+        val freshRules = ScreeningRuleSets(
+            blockedNumbers = setOf("+15551234567"),
+            allowedNumbers = setOf("+15557654321"),
+        )
+
+        val summary = BlockDecider.debugRuleSummary(freshRules)
+
+        assertEquals(
+            "blocked=1 allowed=1 blockedPrefix=0 allowedPrefix=0 contacts=0 contactsOnly=false",
+            summary,
+        )
+    }
+
+    @Test
     fun verboseDebugRuleSummaryIsExplicitOptIn() {
         BlockDecider.replaceRuleSets(ScreeningRuleSets(blockedNumbers = setOf("+15551234567")))
 

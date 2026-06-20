@@ -184,8 +184,11 @@ object BlockDecider {
     }
 
     /** Diagnostic snapshot of the loaded rules (for logcat debugging). */
-    fun debugRuleSummary(includeRuleDetails: Boolean = false): String {
-        val r = ruleSets
+    fun debugRuleSummary(includeRuleDetails: Boolean = false): String =
+        debugRuleSummary(ruleSets, includeRuleDetails)
+
+    fun debugRuleSummary(rules: ScreeningRuleSets, includeRuleDetails: Boolean = false): String {
+        val r = rules.normalized()
         val counts = "blocked=${r.blockedNumbers.size} allowed=${r.allowedNumbers.size} " +
             "blockedPrefix=${r.blockedPrefixes.size} allowedPrefix=${r.allowedPrefixes.size} " +
             "contacts=${r.contactNumbers.size} contactsOnly=${r.contactsOnlyMode}"
