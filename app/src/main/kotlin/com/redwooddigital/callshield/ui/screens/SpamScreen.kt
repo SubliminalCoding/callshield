@@ -2,6 +2,7 @@ package com.redwooddigital.callshield.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,10 +12,12 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +28,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
+import com.redwooddigital.callshield.screening.QuietHoursPolicy
+import com.redwooddigital.callshield.screening.QuietHoursSchedule
+import com.redwooddigital.callshield.screening.QuietHoursWindow
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
@@ -35,6 +41,7 @@ import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.components.ToggleCard
+import java.time.DayOfWeek
 
 @Composable
 fun SpamScreen(
@@ -75,6 +82,8 @@ fun SpamScreen(
                 )
             }
         }
+
+        QuietHoursCard(state, actions)
 
         SectionCard(
             title = "Blocked-call alerts",
@@ -138,6 +147,262 @@ fun SpamScreen(
             )
         }
     }
+}
+
+@Composable
+private fun QuietHoursCard(state: CallShieldUiState, actions: CallShieldActions) {
+    val schedule = state.settings.quietHoursSchedule
+    var startText by remember(schedule.windows.size) { mutableStateOf("22:00") }
+    var endText by remember(schedule.windows.size) { mutableStateOf("07:00") }
+    var selectedDays by remember(schedule.windows.size) { mutableStateOf(DayOfWeek.values().toSet()) }
+    var error by remember(schedule.windows.size) { mutableStateOf<String?>(null) }
+
+    SectionCard(
+        title = "Quiet hours",
+        subtitle = quietHoursSubtitle(schedule),
+        icon = Icons.Filled.Lock,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ToggleCard(
+                title = "Use quiet-hours blocking",
+                description = "Apply a stricter call rule only during the schedule below.",
+                checked = schedule.enabled,
+                onCheckedChange = { checked ->
+                    actions.onSaveQuietHoursSchedule(schedule.copy(enabled = checked))
+                },
+                icon = Icons.Filled.Lock,
+            )
+
+            Text(
+                text = "Policy",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            QuietHoursPolicyPicker(schedule = schedule, actions = actions)
+
+            if (schedule.windows.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Filled.Lock,
+                    title = "No quiet-hours windows",
+                    message = "Add at least one window before turning quiet hours on.",
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    schedule.windows.forEachIndexed { index, window ->
+                        QuietHoursWindowRow(
+                            window = window,
+                            onRemove = {
+                                actions.onSaveQuietHoursSchedule(
+                                    schedule.copy(windows = schedule.windows.filterIndexed { i, _ -> i != index })
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedTextField(
+                    value = startText,
+                    onValueChange = {
+                        startText = it
+                        error = null
+                    },
+                    label = { Text("Start") },
+                    placeholder = { Text("22:00") },
+                    singleLine = true,
+                    isError = error != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = endText,
+                    onValueChange = {
+                        endText = it
+                        error = null
+                    },
+                    label = { Text("End") },
+                    placeholder = { Text("07:00") },
+                    singleLine = true,
+                    isError = error != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            error?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            PrimaryButton(
+                text = "Add quiet-hours window",
+                onClick = {
+                    val start = parseQuietTime(startText)
+                    val end = parseQuietTime(endText)
+                    if (start == null || end == null) {
+                        error = "Use 24-hour time like 22:00 or 07:30."
+                        return@PrimaryButton
+                    }
+                    if (start == end) {
+                        error = "Choose different start and end times."
+                        return@PrimaryButton
+                    }
+                    if (selectedDays.isEmpty()) {
+                        error = "Choose at least one day."
+                        return@PrimaryButton
+                    }
+                    error = null
+                    actions.onSaveQuietHoursSchedule(
+                        schedule.copy(
+                            windows = schedule.windows +
+                                QuietHoursWindow(
+                                    days = selectedDays,
+                                    startMinuteOfDay = start,
+                                    endMinuteOfDay = end,
+                                )
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Text(
+                text = "Days",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            QuietHoursDayRows(
+                selectedDays = selectedDays,
+                onToggleDay = { day, selected ->
+                    selectedDays = if (selected) selectedDays + day else selectedDays - day
+                    error = null
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuietHoursPolicyPicker(schedule: QuietHoursSchedule, actions: CallShieldActions) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = schedule.policy == QuietHoursPolicy.BLOCK_UNKNOWN_CALLERS,
+            onClick = {
+                actions.onSaveQuietHoursSchedule(schedule.copy(policy = QuietHoursPolicy.BLOCK_UNKNOWN_CALLERS))
+            },
+            label = { Text("Non-contacts") },
+        )
+        FilterChip(
+            selected = schedule.policy == QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST,
+            onClick = {
+                actions.onSaveQuietHoursSchedule(
+                    schedule.copy(policy = QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST)
+                )
+            },
+            label = { Text("Allowlist only") },
+        )
+    }
+}
+
+@Composable
+private fun QuietHoursWindowRow(window: QuietHoursWindow, onRemove: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Column {
+                Text(
+                    text = "${formatQuietTime(window.startMinuteOfDay)}-${formatQuietTime(window.endMinuteOfDay)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = window.days.sortedBy { it.value }.joinToString(", ") { it.shortLabel() },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onRemove) {
+                Text("Remove")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuietHoursDayRows(
+    selectedDays: Set<DayOfWeek>,
+    onToggleDay: (DayOfWeek, Boolean) -> Unit,
+) {
+    val rows = listOf(
+        listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY),
+        listOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { rowDays ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowDays.forEach { day ->
+                    val selected = day in selectedDays
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onToggleDay(day, !selected) },
+                        label = { Text(day.shortLabel()) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun DayOfWeek.shortLabel(): String =
+    when (this) {
+        DayOfWeek.MONDAY -> "Mon"
+        DayOfWeek.TUESDAY -> "Tue"
+        DayOfWeek.WEDNESDAY -> "Wed"
+        DayOfWeek.THURSDAY -> "Thu"
+        DayOfWeek.FRIDAY -> "Fri"
+        DayOfWeek.SATURDAY -> "Sat"
+        DayOfWeek.SUNDAY -> "Sun"
+    }
+
+private fun quietHoursSubtitle(schedule: QuietHoursSchedule): String =
+    when {
+        !schedule.enabled -> "Off"
+        schedule.windows.isEmpty() -> "On - no windows"
+        schedule.windows.size == 1 -> {
+            val window = schedule.windows.first()
+            "On - ${formatQuietTime(window.startMinuteOfDay)}-${formatQuietTime(window.endMinuteOfDay)}"
+        }
+        else -> "On - ${schedule.windows.size} windows"
+    }
+
+private fun parseQuietTime(text: String): Int? {
+    val parts = text.trim().split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return hour * 60 + minute
+}
+
+private fun formatQuietTime(minuteOfDay: Int): String {
+    val normalized = minuteOfDay.coerceIn(0, QuietHoursWindow.MINUTES_PER_DAY - 1)
+    val hour = normalized / 60
+    val minute = normalized % 60
+    return hour.toString().padStart(2, '0') + ":" + minute.toString().padStart(2, '0')
 }
 
 @Composable
@@ -256,6 +521,7 @@ private fun activeSpamRuleCount(state: CallShieldUiState): Int {
     if (state.settings.autoBlockFailedVerification) count++
     if (state.settings.blockWithheldNumbers) count++
     if (state.settings.blockNeighborSpoofNumbers) count++
+    if (state.settings.quietHoursSchedule.enabled) count++
     count += state.blockedPrefixEntries.size
     count += state.allowedPrefixEntries.size
     return count

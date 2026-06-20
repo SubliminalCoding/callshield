@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDateTime
 
 class BlockDeciderTest {
 
@@ -386,4 +388,233 @@ class BlockDeciderTest {
         assertEquals(BlockRule.CONTACTS_ONLY, decision.rule)
         assertEquals(50, decision.score)
     }
+
+    @Test
+    fun quietHoursBlocksNonContactInsideWindow() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactNumbers = setOf("+15551234567"),
+            ),
+            quietHoursSchedule = quietHours(
+                days = setOf(DayOfWeek.MONDAY),
+                start = 22 * 60,
+                end = 23 * 60,
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.QUIET_HOURS, decision.rule)
+        assertEquals(55, decision.score)
+    }
+
+    @Test
+    fun quietHoursAllowsContactForNonContactPolicy() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+1 (555) 123-4567",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactNumbers = setOf("+15551234567"),
+            ),
+            quietHoursSchedule = quietHours(days = setOf(DayOfWeek.MONDAY)),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertFalse(decision.shouldBlock)
+    }
+
+    @Test
+    fun quietHoursAllowsOutsideWindow() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(blockedNumbers = emptySet()),
+            quietHoursSchedule = quietHours(
+                days = setOf(DayOfWeek.MONDAY),
+                start = 22 * 60,
+                end = 23 * 60,
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 21 * 60 + 59),
+        )
+
+        assertFalse(decision.shouldBlock)
+    }
+
+    @Test
+    fun quietHoursHonorsMidnightSpanningWindow() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(blockedNumbers = emptySet()),
+            quietHoursSchedule = quietHours(
+                days = setOf(DayOfWeek.MONDAY),
+                start = 22 * 60,
+                end = 7 * 60,
+            ),
+            currentTime = quietTime(DayOfWeek.TUESDAY, 2 * 60),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.QUIET_HOURS, decision.rule)
+    }
+
+    @Test
+    fun quietHoursHonorsSelectedDays() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(blockedNumbers = emptySet()),
+            quietHoursSchedule = quietHours(
+                days = setOf(DayOfWeek.MONDAY),
+                start = 22 * 60,
+                end = 23 * 60,
+            ),
+            currentTime = quietTime(DayOfWeek.TUESDAY, 22 * 60 + 30),
+        )
+
+        assertFalse(decision.shouldBlock)
+    }
+
+    @Test
+    fun quietHoursAllowlistOnlyBlocksContactsToo() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15551234567",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                contactNumbers = setOf("+15551234567"),
+            ),
+            quietHoursSchedule = quietHours(
+                policy = QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST,
+                days = setOf(DayOfWeek.MONDAY),
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.QUIET_HOURS, decision.rule)
+    }
+
+    @Test
+    fun quietHoursRunsBeforeOtherSpamHeuristics() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(blockedNumbers = emptySet()),
+            callerVerificationStatus = CallerVerificationStatus.FAILED,
+            autoBlockFailedVerification = true,
+            quietHoursSchedule = quietHours(days = setOf(DayOfWeek.MONDAY)),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.QUIET_HOURS, decision.rule)
+    }
+
+    @Test
+    fun explicitAllowlistWinsOverQuietHours() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                allowedNumbers = setOf("+15559999999"),
+            ),
+            quietHoursSchedule = quietHours(
+                policy = QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST,
+                days = setOf(DayOfWeek.MONDAY),
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertFalse(decision.shouldBlock)
+        assertEquals(BlockRule.ALLOWLIST, decision.rule)
+    }
+
+    @Test
+    fun explicitBlocklistWinsOverQuietHours() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = setOf("+15559999999"),
+            ),
+            quietHoursSchedule = quietHours(
+                policy = QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST,
+                days = setOf(DayOfWeek.MONDAY),
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.NUMBER_LIST, decision.rule)
+    }
+
+    @Test
+    fun explicitAllowedPrefixWinsOverQuietHours() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+442071234567",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                allowedPrefixes = setOf("+4420"),
+            ),
+            quietHoursSchedule = quietHours(
+                policy = QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST,
+                days = setOf(DayOfWeek.MONDAY),
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertFalse(decision.shouldBlock)
+        assertEquals(BlockRule.ALLOWLIST, decision.rule)
+    }
+
+    @Test
+    fun explicitBlockedPrefixWinsOverQuietHours() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+442071234567",
+            ruleSets = ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                blockedPrefixes = setOf("+44"),
+            ),
+            quietHoursSchedule = quietHours(
+                policy = QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST,
+                days = setOf(DayOfWeek.MONDAY),
+            ),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.PREFIX, decision.rule)
+    }
+
+    @Test
+    fun quietHoursRequiresInjectedTime() {
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            ruleSets = ScreeningRuleSets(blockedNumbers = emptySet()),
+            quietHoursSchedule = quietHours(days = setOf(DayOfWeek.MONDAY)),
+            currentTime = null,
+        )
+
+        assertFalse(decision.shouldBlock)
+    }
+
+    private fun quietHours(
+        policy: QuietHoursPolicy = QuietHoursPolicy.BLOCK_UNKNOWN_CALLERS,
+        days: Set<DayOfWeek>,
+        start: Int = 22 * 60,
+        end: Int = 7 * 60,
+    ): QuietHoursSchedule =
+        QuietHoursSchedule(
+            enabled = true,
+            policy = policy,
+            windows = listOf(
+                QuietHoursWindow(
+                    days = days,
+                    startMinuteOfDay = start,
+                    endMinuteOfDay = end,
+                )
+            ),
+        )
+
+    private fun quietTime(day: DayOfWeek, minuteOfDay: Int): LocalDateTime =
+        LocalDateTime.of(2026, 6, 22, 0, 0)
+            .plusDays((day.value - DayOfWeek.MONDAY.value).toLong())
+            .plusMinutes(minuteOfDay.toLong())
 }

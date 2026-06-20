@@ -48,6 +48,7 @@ import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
+import java.time.LocalDateTime
 
 /**
  * Self-diagnosis for the silent-failure cases (role, contacts gate, number
@@ -196,6 +197,8 @@ private fun TestANumberCard(state: CallShieldUiState) {
                         blockWithheldNumbers = state.settings.blockWithheldNumbers,
                         blockNeighborSpoofNumbers = state.settings.blockNeighborSpoofNumbers,
                         ownNumber = state.settings.ownNumber,
+                        quietHoursSchedule = state.settings.quietHoursSchedule,
+                        currentTime = LocalDateTime.now(),
                     )
                     outcome = TestNumberOutcomePolicy.describe(decision)
                 },

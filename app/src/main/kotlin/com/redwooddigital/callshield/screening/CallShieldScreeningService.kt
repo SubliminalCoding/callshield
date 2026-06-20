@@ -6,6 +6,7 @@ import android.telecom.CallScreeningService
 import android.telecom.Connection
 import android.util.Log
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
+import java.time.LocalDateTime
 
 /**
  * Core call interceptor. Android binds exactly one CallScreeningService per
@@ -31,6 +32,7 @@ class CallShieldScreeningService : CallScreeningService() {
             number = number,
             settings = settings,
             callerVerificationStatus = callerVerificationStatus,
+            currentTime = LocalDateTime.now(),
         )
         val flags = ScreeningResponsePolicy.flagsFor(
             block = decision.shouldBlock,
@@ -70,6 +72,7 @@ class CallShieldScreeningService : CallScreeningService() {
             number: String?,
             settings: CallHandlingSettings,
             callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+            currentTime: LocalDateTime? = null,
         ): BlockDecision =
             BlockDecider.decide(
                 rawNumber = number.orEmpty(),
@@ -78,17 +81,21 @@ class CallShieldScreeningService : CallScreeningService() {
                 blockWithheldNumbers = settings.blockWithheldNumbers,
                 blockNeighborSpoofNumbers = settings.blockNeighborSpoofNumbers,
                 ownNumber = settings.ownNumber,
+                quietHoursSchedule = settings.quietHoursSchedule,
+                currentTime = currentTime,
             )
 
         fun flagsForScreenedNumber(
             number: String?,
             settings: CallHandlingSettings,
             callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+            currentTime: LocalDateTime? = null,
         ): ScreeningResponseFlags {
             val block = decisionForScreenedNumber(
                 number = number,
                 settings = settings,
                 callerVerificationStatus = callerVerificationStatus,
+                currentTime = currentTime,
             ).shouldBlock
             return ScreeningResponsePolicy.flagsFor(
                 block = block,

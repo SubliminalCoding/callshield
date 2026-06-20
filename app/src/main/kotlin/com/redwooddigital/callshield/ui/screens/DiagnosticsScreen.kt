@@ -34,6 +34,7 @@ import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
 import com.redwooddigital.callshield.ui.diagnostics.DiagnosticNumberOutcome
 import com.redwooddigital.callshield.ui.diagnostics.DiagnosticNumberTester
+import java.time.LocalDateTime
 
 @Composable
 fun DiagnosticsScreen(
@@ -202,6 +203,7 @@ private fun TestNumberCard(state: CallShieldUiState) {
                     rawNumber = raw,
                     ruleSets = state.diagnostics.ruleSets,
                     settings = state.settings,
+                    currentTime = LocalDateTime.now(),
                 )
             },
             modifier = Modifier

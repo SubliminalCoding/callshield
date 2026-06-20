@@ -32,6 +32,7 @@ import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
 import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.BlockDecider
+import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
 import com.redwooddigital.callshield.ui.DiagnosticsUiState
@@ -169,6 +170,7 @@ class MainActivity : ComponentActivity() {
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
         onAddAllowedPrefix = { raw -> addPrefix(raw, allow = true) },
         onRemovePrefix = ::removePrefix,
+        onSaveQuietHoursSchedule = ::saveQuietHoursSchedule,
     )
 
     private fun initialState(): CallShieldUiState {
@@ -220,7 +222,11 @@ class MainActivity : ComponentActivity() {
             val baseRuleSets = storedNumberRepository.currentRuleSets()
             val contactsOnly = ScreeningModeSettings(appContext).isContactsOnlyMode()
             val contacts =
-                if (contactsOnly && contactsGranted) ContactNumberSource(appContext).normalizedContactNumbers() else emptySet()
+                if ((contactsOnly || settings.quietHoursSchedule.blocksNonContacts) && contactsGranted) {
+                    ContactNumberSource(appContext).normalizedContactNumbers()
+                } else {
+                    emptySet()
+                }
             val community = CommunityBlocklistStore(appContext).currentNumbers()
             val diagnosticRuleSets = baseRuleSets.copy(
                 blockedNumbers = baseRuleSets.blockedNumbers + community,
@@ -532,6 +538,13 @@ class MainActivity : ComponentActivity() {
                 refresh()
             }
         }
+    }
+
+    private fun saveQuietHoursSchedule(schedule: QuietHoursSchedule) {
+        callHandlingSettingsRepository.setQuietHoursSchedule(schedule)
+        refreshScreeningRulesBlocking()
+        showMessage(if (schedule.enabled) "Quiet hours saved." else "Quiet hours turned off.")
+        refresh()
     }
 
     private fun showMessage(

@@ -3,6 +3,7 @@ package com.redwooddigital.callshield.screening
 import android.content.Context
 import android.os.Looper
 import android.util.Log
+import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 import com.redwooddigital.callshield.data.CommunityBlocklistStore
 import com.redwooddigital.callshield.data.ContactNumberSource
 import com.redwooddigital.callshield.data.ScreeningModeSettings
@@ -50,10 +51,15 @@ object ScreeningRulesRefresher {
         runCatching {
             val base = StoredNumberRepositories.forContext(context).currentRuleSets()
             val contactsOnly = ScreeningModeSettings(context).isContactsOnlyMode()
-            // Only read contacts when the mode is on, so we never touch the
-            // contacts provider unless the user opted in.
+            val settings = CallHandlingSettingsRepository(context).currentSettings()
+            // Only read contacts for rules that need contact membership, so we
+            // avoid the contacts provider unless the user opted into such a rule.
             val contacts =
-                if (contactsOnly) ContactNumberSource(context).normalizedContactNumbers() else emptySet()
+                if (contactsOnly || settings.quietHoursSchedule.blocksNonContacts) {
+                    ContactNumberSource(context).normalizedContactNumbers()
+                } else {
+                    emptySet()
+                }
             // Fold any opt-in, user-imported community blocklist into the block
             // set; matching stays entirely local.
             val community = CommunityBlocklistStore(context).currentNumbers()

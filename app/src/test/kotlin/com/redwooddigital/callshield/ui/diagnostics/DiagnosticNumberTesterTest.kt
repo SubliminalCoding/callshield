@@ -3,11 +3,15 @@ package com.redwooddigital.callshield.ui.diagnostics
 import com.redwooddigital.callshield.screening.BlockRule
 import com.redwooddigital.callshield.screening.CallHandlingSettings
 import com.redwooddigital.callshield.screening.CallerVerificationStatus
+import com.redwooddigital.callshield.screening.QuietHoursSchedule
+import com.redwooddigital.callshield.screening.QuietHoursWindow
 import com.redwooddigital.callshield.screening.ScreeningRuleSets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDateTime
 
 class DiagnosticNumberTesterTest {
     @Test
@@ -83,5 +87,30 @@ class DiagnosticNumberTesterTest {
         assertTrue(outcome.decision.shouldBlock)
         assertEquals(BlockRule.FAILED_VERIFICATION, outcome.decision.rule)
         assertEquals("failed caller-ID check", outcome.detail)
+    }
+
+    @Test
+    fun quietHoursRuleExplainsBlock() {
+        val outcome = DiagnosticNumberTester.test(
+            rawNumber = "+15559876543",
+            ruleSets = ScreeningRuleSets.EMPTY,
+            settings = CallHandlingSettings(
+                quietHoursSchedule = QuietHoursSchedule(
+                    enabled = true,
+                    windows = listOf(
+                        QuietHoursWindow(
+                            days = setOf(DayOfWeek.MONDAY),
+                            startMinuteOfDay = 22 * 60,
+                            endMinuteOfDay = 7 * 60,
+                        )
+                    ),
+                )
+            ),
+            currentTime = LocalDateTime.of(2026, 6, 22, 23, 0),
+        )
+
+        assertTrue(outcome.decision.shouldBlock)
+        assertEquals(BlockRule.QUIET_HOURS, outcome.decision.rule)
+        assertEquals("matches quiet-hours schedule", outcome.detail)
     }
 }

@@ -6,6 +6,7 @@ import com.redwooddigital.callshield.screening.BlockRule
 import com.redwooddigital.callshield.screening.CallHandlingSettings
 import com.redwooddigital.callshield.screening.CallerVerificationStatus
 import com.redwooddigital.callshield.screening.ScreeningRuleSets
+import java.time.LocalDateTime
 
 data class DiagnosticNumberOutcome(
     val normalizedNumber: String,
@@ -20,6 +21,7 @@ object DiagnosticNumberTester {
         ruleSets: ScreeningRuleSets,
         settings: CallHandlingSettings,
         callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+        currentTime: LocalDateTime? = null,
     ): DiagnosticNumberOutcome {
         val normalized = BlockDecider.normalize(rawNumber)
         val decision = BlockDecider.decide(
@@ -30,6 +32,8 @@ object DiagnosticNumberTester {
             blockWithheldNumbers = settings.blockWithheldNumbers,
             blockNeighborSpoofNumbers = settings.blockNeighborSpoofNumbers,
             ownNumber = settings.ownNumber,
+            quietHoursSchedule = settings.quietHoursSchedule,
+            currentTime = currentTime,
         )
         return DiagnosticNumberOutcome(
             normalizedNumber = normalized,
@@ -48,6 +52,7 @@ object DiagnosticNumberTester {
             BlockRule.WITHHELD -> "hidden or unknown caller"
             BlockRule.NEIGHBOR_SPOOF -> "matches lookalike local-number rule"
             BlockRule.FAILED_VERIFICATION -> "failed caller-ID check"
+            BlockRule.QUIET_HOURS -> "matches quiet-hours schedule"
             BlockRule.CONTACTS_ONLY -> "not in contacts"
         }
 }

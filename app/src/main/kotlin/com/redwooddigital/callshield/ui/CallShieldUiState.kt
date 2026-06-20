@@ -4,6 +4,7 @@ import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.CallHandlingSettings
+import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.ScreeningRuleSets
 
 /**
@@ -71,4 +72,5 @@ class CallShieldActions(
     val onAddBlockedPrefix: (String) -> Unit,
     val onAddAllowedPrefix: (String) -> Unit,
     val onRemovePrefix: (StoredNumberEntry) -> Unit,
+    val onSaveQuietHoursSchedule: (QuietHoursSchedule) -> Unit,
 )

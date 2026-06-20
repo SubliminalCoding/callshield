@@ -26,6 +26,7 @@ object TestNumberOutcomePolicy {
             BlockRule.WITHHELD -> "Hidden caller — blocked by your spam rules."
             BlockRule.NEIGHBOR_SPOOF -> "Looks like a lookalike local number."
             BlockRule.FAILED_VERIFICATION -> "Failed the carrier's caller-ID check."
+            BlockRule.QUIET_HOURS -> "Blocked by your quiet-hours schedule."
             BlockRule.CONTACTS_ONLY -> "Not in your contacts (contacts-only mode is on)."
             BlockRule.ALLOWLIST -> "Always allowed — it's on your allow list."
             BlockRule.NONE -> "No rule matched, so it would ring normally."

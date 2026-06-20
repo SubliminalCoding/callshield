@@ -55,6 +55,14 @@ class TestNumberOutcomePolicyTest {
     }
 
     @Test
+    fun quietHoursRule_describesBlock() {
+        val outcome = TestNumberOutcomePolicy.describe(BlockDecision.block(BlockRule.QUIET_HOURS, 55))
+
+        assertTrue(outcome.wouldBlock)
+        assertEquals("Blocked by your quiet-hours schedule.", outcome.detail)
+    }
+
+    @Test
     fun allowlist_describesRing() {
         val outcome = TestNumberOutcomePolicy.describe(BlockDecision.ALLOWLIST)
 

@@ -1,5 +1,7 @@
 package com.redwooddigital.callshield.screening
 
+import java.time.LocalDateTime
+
 /**
  * Pure block/allow decision engine — NO Android dependencies, so it is fully
  * unit-testable on the JVM. This is the green-baseline seam the swarm grows:
@@ -28,6 +30,8 @@ object BlockDecider {
         blockWithheldNumbers: Boolean = false,
         blockNeighborSpoofNumbers: Boolean = false,
         ownNumber: String = "",
+        quietHoursSchedule: QuietHoursSchedule = QuietHoursSchedule(),
+        currentTime: LocalDateTime? = null,
     ): Boolean =
         decide(
             rawNumber = rawNumber,
@@ -36,6 +40,8 @@ object BlockDecider {
             blockWithheldNumbers = blockWithheldNumbers,
             blockNeighborSpoofNumbers = blockNeighborSpoofNumbers,
             ownNumber = ownNumber,
+            quietHoursSchedule = quietHoursSchedule,
+            currentTime = currentTime,
         ).shouldBlock
 
     fun decide(
@@ -45,6 +51,8 @@ object BlockDecider {
         blockWithheldNumbers: Boolean = false,
         blockNeighborSpoofNumbers: Boolean = false,
         ownNumber: String = "",
+        quietHoursSchedule: QuietHoursSchedule = QuietHoursSchedule(),
+        currentTime: LocalDateTime? = null,
     ): BlockDecision =
         decide(
             rawNumber = rawNumber,
@@ -54,6 +62,8 @@ object BlockDecider {
             blockWithheldNumbers = blockWithheldNumbers,
             blockNeighborSpoofNumbers = blockNeighborSpoofNumbers,
             ownNumber = ownNumber,
+            quietHoursSchedule = quietHoursSchedule,
+            currentTime = currentTime,
         )
 
     fun decide(
@@ -64,6 +74,8 @@ object BlockDecider {
         blockWithheldNumbers: Boolean = false,
         blockNeighborSpoofNumbers: Boolean = false,
         ownNumber: String = "",
+        quietHoursSchedule: QuietHoursSchedule = QuietHoursSchedule(),
+        currentTime: LocalDateTime? = null,
     ): BlockDecision {
         val currentRules = ruleSets.normalized()
         val normalized = normalize(rawNumber)
@@ -82,6 +94,18 @@ object BlockDecider {
             }
             if (currentRules.blockedPrefixes.any { incomingDigits.startsWith(digitsOnly(it)) }) {
                 return BlockDecision.block(BlockRule.PREFIX, 80)
+            }
+        }
+
+        if (currentTime != null && quietHoursSchedule.isActiveAt(currentTime)) {
+            when (quietHoursSchedule.policy) {
+                QuietHoursPolicy.BLOCK_UNKNOWN_CALLERS -> {
+                    if (normalized.isEmpty() || currentRules.contactNumbers.none { numbersMatch(it, rawNumber) }) {
+                        return BlockDecision.block(BlockRule.QUIET_HOURS, 55)
+                    }
+                }
+                QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST ->
+                    return BlockDecision.block(BlockRule.QUIET_HOURS, 55)
             }
         }
 
@@ -212,6 +236,7 @@ enum class BlockRule(val logKey: String) {
     WITHHELD("withheld"),
     NEIGHBOR_SPOOF("neighbor_spoof"),
     FAILED_VERIFICATION("failed_verification"),
+    QUIET_HOURS("quiet_hours"),
     CONTACTS_ONLY("contacts_only"),
 }
 
