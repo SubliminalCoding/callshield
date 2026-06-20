@@ -54,7 +54,11 @@ data class BlockedCallStats(
                 },
                 topOffenders = blocked
                     .mapNotNull { entry ->
-                        val number = entry.rawNumber ?: entry.normalizedNumber
+                        // Group by the stable normalized (E.164) number so the same
+                        // caller isn't split across raw caller-ID formats; fall back
+                        // to rawNumber only when normalization is missing (callshield-1jz).
+                        val number = entry.normalizedNumber?.takeIf { it.isNotBlank() }
+                            ?: entry.rawNumber
                         number?.takeIf(String::isNotBlank)
                     }
                     .groupingBy { it }

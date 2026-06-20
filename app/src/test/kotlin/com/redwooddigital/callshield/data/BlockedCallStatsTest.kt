@@ -77,6 +77,21 @@ class BlockedCallStatsTest {
     }
 
     @Test
+    fun groupsTopOffenderByNormalizedNumberAcrossRawFormats() {
+        // Regression for callshield-1jz: the same caller logged with different raw
+        // caller-ID formats but one normalized number must count as one offender.
+        val stats = BlockedCallStats.from(
+            entries = listOf(
+                entry(raw = "+1 (555) 123-4567", normalized = "+15551234567"),
+                entry(raw = "555-123-4567", normalized = "+15551234567"),
+            ),
+            nowEpochMillis = now,
+        )
+
+        assertEquals(listOf(BlockedCaller("+15551234567", 2)), stats.topOffenders)
+    }
+
+    @Test
     fun usesNormalizedNumberWhenRawNumberIsMissing() {
         val stats = BlockedCallStats.from(
             entries = listOf(
