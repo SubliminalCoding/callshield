@@ -72,11 +72,18 @@ object BackupCrypto {
 
 /** Ties serialization and encryption together: the bytes written to / read from a file. */
 object BlocklistBackupCodec {
-    fun encode(backup: BlocklistBackup, passphrase: CharArray): ByteArray =
-        BackupCrypto.encrypt(
+    fun encode(backup: BlocklistBackup, passphrase: CharArray): ByteArray {
+        // Never produce a backup protected by an empty secret. If the passphrase
+        // was lost across an Activity recreation (callshield-3rx), fail loudly
+        // here instead of silently encrypting with nothing.
+        require(passphrase.isNotEmpty()) {
+            "Refusing to encrypt a backup with an empty passphrase."
+        }
+        return BackupCrypto.encrypt(
             BlocklistBackupSerializer.toJson(backup).toByteArray(Charsets.UTF_8),
             passphrase,
         )
+    }
 
     fun decode(data: ByteArray, passphrase: CharArray): BlocklistBackup =
         BlocklistBackupSerializer.fromJson(

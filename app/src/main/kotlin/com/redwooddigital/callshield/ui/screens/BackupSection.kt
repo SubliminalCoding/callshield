@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +39,7 @@ import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.backup.BackupImportUiResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,7 +56,9 @@ private enum class PassphraseMode { NONE, EXPORT, IMPORT }
  * imported numbers immediately; the on-screen lists refresh on the next resume.
  */
 @Composable
-fun BackupSection() {
+fun BackupSection(
+    onImportComplete: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -64,7 +68,10 @@ fun BackupSection() {
 
     var status by remember { mutableStateOf<String?>(null) }
     var mode by remember { mutableStateOf(PassphraseMode.NONE) }
-    var passphrase by remember { mutableStateOf("") }
+    // rememberSaveable so the passphrase survives Activity recreation (rotation,
+    // process death) while the SAF picker is in front — otherwise the export
+    // callback would resume with an empty passphrase (callshield-3rx).
+    var passphrase by rememberSaveable { mutableStateOf("") }
     var pendingImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -154,8 +161,12 @@ fun BackupSection() {
                     pendingImportUri = null
                     if (importUri != null) {
                         scope.launch {
-                            status = withContext(Dispatchers.IO) {
+                            val result = withContext(Dispatchers.IO) {
                                 runImport(context, repo, settingsRepo, modeSettings, importUri, pass)
+                            }
+                            status = result.message
+                            if (result.shouldRefreshAppState) {
+                                onImportComplete()
                             }
                         }
                     }
@@ -239,7 +250,7 @@ private fun runImport(
     modeSettings: ScreeningModeSettings,
     uri: android.net.Uri,
     passphrase: String,
-): String = runCatching {
+): BackupImportUiResult = runCatching {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         ?: error("Couldn't open the file to read.")
     val backup = BlocklistBackupCodec.decode(bytes, passphrase.toCharArray())
@@ -264,9 +275,11 @@ private fun runImport(
 
     val added = result.added.size
     val skipped = result.skipped.size
-    "Imported $added ${plural(added, "rule")}." +
-        if (skipped > 0) " Skipped $skipped already on your lists." else ""
-}.getOrElse { "Couldn't import that file: ${it.message}" }
+    BackupImportUiResult.success(
+        "Imported $added ${plural(added, "rule")}." +
+            if (skipped > 0) " Skipped $skipped already on your lists." else "",
+    )
+}.getOrElse { BackupImportUiResult.failure("Couldn't import that file: ${it.message}") }
 
 private fun applySettings(
     s: BackupSettings,

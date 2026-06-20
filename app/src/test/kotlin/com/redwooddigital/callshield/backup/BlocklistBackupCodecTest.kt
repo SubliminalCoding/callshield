@@ -54,4 +54,17 @@ class BlocklistBackupCodecTest {
             BlocklistBackupCodec.decode("hello world, not a backup".toByteArray(), "pw".toCharArray())
         }
     }
+
+    /**
+     * Regression for callshield-3rx: if the passphrase is lost across an Activity
+     * recreation while the SAF picker is open, the export callback used to encode
+     * with an EMPTY passphrase, silently writing a backup protected by no secret.
+     * The codec must refuse to encrypt with an empty passphrase.
+     */
+    @Test
+    fun emptyPassphrase_refusesToEncrypt() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BlocklistBackupCodec.encode(backup, CharArray(0))
+        }
+    }
 }
