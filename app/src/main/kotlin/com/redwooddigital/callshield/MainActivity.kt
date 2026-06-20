@@ -41,7 +41,9 @@ import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldApp
 import com.redwooddigital.callshield.ui.CallShieldMessage
 import com.redwooddigital.callshield.ui.CallShieldUiState
+import com.redwooddigital.callshield.ui.PermissionPromptOutcome
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
+import com.redwooddigital.callshield.ui.permissionPromptOutcome
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -365,9 +367,40 @@ class MainActivity : ComponentActivity() {
         if (requestCode == REQUEST_CONTACTS_FOR_SCREENING || requestCode == REQUEST_POST_NOTIFICATIONS) {
             if (requestCode == REQUEST_CONTACTS_FOR_SCREENING) {
                 refreshScreeningRulesBlocking()
+                if (runtimePermissionOutcome(Manifest.permission.READ_CONTACTS, grantResults) ==
+                    PermissionPromptOutcome.DIRECT_TO_SETTINGS
+                ) {
+                    showMessage(
+                        text = "Turn on Contacts access in Settings so CallShield can screen calls from saved contacts.",
+                        actionLabel = "Settings",
+                        onAction = ::openAppSettings,
+                    )
+                }
+            } else if (runtimePermissionOutcome(Manifest.permission.POST_NOTIFICATIONS, grantResults) ==
+                PermissionPromptOutcome.DIRECT_TO_SETTINGS
+            ) {
+                showMessage(
+                    text = "Turn on notifications in Settings so CallShield can alert you about blocked calls.",
+                    actionLabel = "Settings",
+                    onAction = ::openAppSettings,
+                )
             }
             refresh()
         }
+    }
+
+    private fun runtimePermissionOutcome(permission: String, grantResults: IntArray): PermissionPromptOutcome =
+        permissionPromptOutcome(
+            granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED ||
+                isPermissionGranted(permission),
+            showRationale = shouldShowRequestPermissionRationale(permission),
+        )
+
+    private fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        runCatching { startActivity(intent) }
     }
 
     private fun requestScreeningRole() {
