@@ -128,12 +128,19 @@ fun CallShieldApp(
             AnimatedContent(
                 targetState = current,
                 transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val incomingOffset: (Int) -> Int = { width ->
+                        if (forward) width / 10 else -width / 10
+                    }
+                    val outgoingOffset: (Int) -> Int = { width ->
+                        if (forward) -width / 16 else width / 16
+                    }
                     (
                         fadeIn(animationSpec = tween(160)) +
-                            slideInHorizontally(animationSpec = tween(180)) { it / 12 }
+                            slideInHorizontally(animationSpec = tween(180), initialOffsetX = incomingOffset)
                         ) togetherWith (
                         fadeOut(animationSpec = tween(110)) +
-                            slideOutHorizontally(animationSpec = tween(110)) { -it / 18 }
+                            slideOutHorizontally(animationSpec = tween(110), targetOffsetX = outgoingOffset)
                         )
                 },
                 label = "screen transition",
