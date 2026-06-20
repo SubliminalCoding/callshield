@@ -51,6 +51,13 @@ class StoredNumberRepositoryTest {
     }
 
     @Test
+    fun upsertPrefixAcceptsOneDigitCountryCode() {
+        assertTrue(repository.upsertBlockedPrefix("+1"))
+
+        assertEquals(setOf("+1"), repository.currentRuleSets().blockedPrefixes)
+    }
+
+    @Test
     fun rejectsBlankOrUnparseableNumbers() {
         assertFalse(repository.upsertBlockedNumber(" --- "))
 

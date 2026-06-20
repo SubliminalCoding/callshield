@@ -35,10 +35,10 @@ class StoredNumberRepository(
         upsert(rawNumber, StoredNumberListType.ALLOWED, label)
 
     fun upsertBlockedPrefix(rawPrefix: String): Boolean =
-        upsert(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
+        upsertPrefix(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
 
     fun upsertAllowedPrefix(rawPrefix: String): Boolean =
-        upsert(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
+        upsertPrefix(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
 
     fun deleteBlockedNumber(rawNumber: String) {
         delete(rawNumber, StoredNumberListType.BLOCKED)
@@ -79,11 +79,11 @@ class StoredNumberRepository(
     }
 
     fun deleteBlockedPrefix(rawPrefix: String) {
-        delete(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
+        deletePrefix(rawPrefix, StoredNumberListType.BLOCKED_PREFIX)
     }
 
     fun deleteAllowedPrefix(rawPrefix: String) {
-        delete(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
+        deletePrefix(rawPrefix, StoredNumberListType.ALLOWED_PREFIX)
     }
 
     private fun upsert(rawNumber: String, listType: String, label: String? = null): Boolean {
@@ -100,8 +100,26 @@ class StoredNumberRepository(
         return true
     }
 
+    private fun upsertPrefix(rawPrefix: String, listType: String): Boolean {
+        val normalized = StoredNumberInput.prefixOrNull(rawPrefix) ?: return false
+        dao.upsert(
+            StoredNumberEntry(
+                listType = listType,
+                normalizedNumber = normalized,
+                displayNumber = rawPrefix,
+                createdAtEpochMillis = clock(),
+            )
+        )
+        return true
+    }
+
     private fun delete(rawNumber: String, listType: String) {
         val normalized = normalizedOrNull(rawNumber) ?: return
+        dao.deleteByNumber(listType, normalized)
+    }
+
+    private fun deletePrefix(rawPrefix: String, listType: String) {
+        val normalized = StoredNumberInput.prefixOrNull(rawPrefix) ?: return
         dao.deleteByNumber(listType, normalized)
     }
 
