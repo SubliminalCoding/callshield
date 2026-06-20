@@ -35,6 +35,7 @@ import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
+import com.redwooddigital.callshield.ui.ActivityCallbackGate
 import com.redwooddigital.callshield.ui.DiagnosticsUiState
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldApp
@@ -42,6 +43,7 @@ import com.redwooddigital.callshield.ui.CallShieldMessage
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * Compose entry point. The screening role is granted here so CallShield's
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var screenedCallLogRepository: ScreenedCallLogRepository
 
     private val databaseExecutor = Executors.newSingleThreadExecutor()
+    private val callbackGate = ActivityCallbackGate()
     private var roleRequestDenied = false
     private var editingBlockedNumber: StoredNumberEntry? = null
 
@@ -106,6 +109,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        callbackGate.markDestroyed()
         databaseExecutor.shutdown()
         super.onDestroy()
     }
@@ -209,6 +213,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refresh() {
+        if (!callbackGate.isAlive) return
         val (roleUi, held) = currentRoleUi()
         val settings = callHandlingSettingsRepository.currentSettings()
         val editing = editingBlockedNumber
@@ -217,7 +222,7 @@ class MainActivity : ComponentActivity() {
             isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
         val batteryOptimizationExempt = isIgnoringBatteryOptimizations()
         val appContext = applicationContext
-        databaseExecutor.execute {
+        executeDatabaseTask {
             val blocked = storedNumberRepository.blockedEntries()
             val allowed = storedNumberRepository.allowedEntries()
             val blockedPrefixes = storedNumberRepository.blockedPrefixEntries()
@@ -242,7 +247,7 @@ class MainActivity : ComponentActivity() {
                 diagnosticRuleSets.allowedNumbers.size +
                 diagnosticRuleSets.blockedPrefixes.size +
                 diagnosticRuleSets.allowedPrefixes.size
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 uiState = CallShieldUiState(
                     role = roleUi,
                     roleIsHeld = held,
@@ -390,13 +395,14 @@ class MainActivity : ComponentActivity() {
 
     private fun submitBlockedNumberWithLabel(rawNumber: String, label: String?) {
         val entryBeingEdited = editingBlockedNumber
-        databaseExecutor.execute {
-            if (entryBeingEdited != null) {
-                storedNumberRepository.deleteBlockedEntry(entryBeingEdited)
+        executeDatabaseTask {
+            val saved = if (entryBeingEdited != null) {
+                storedNumberRepository.replaceBlockedEntry(entryBeingEdited, rawNumber, label)
+            } else {
+                storedNumberRepository.upsertBlockedNumber(rawNumber, label)
             }
-            val saved = storedNumberRepository.upsertBlockedNumber(rawNumber, label)
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 editingBlockedNumber = null
                 showMessage(if (saved) {
                     if (entryBeingEdited != null) "Blocked number updated." else "Number added to the blocklist."
@@ -409,10 +415,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun removeBlockedNumber(entry: StoredNumberEntry) {
-        databaseExecutor.execute {
+        executeDatabaseTask {
             storedNumberRepository.deleteBlockedEntry(entry)
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 if (editingBlockedNumber?.normalizedNumber == entry.normalizedNumber) {
                     editingBlockedNumber = null
                 }
@@ -432,11 +438,11 @@ class MainActivity : ComponentActivity() {
             showMessage("This call did not include a phone number to block.")
             return
         }
-        databaseExecutor.execute {
+        executeDatabaseTask {
             storedNumberRepository.deleteAllowedNumber(number)
             val saved = storedNumberRepository.upsertBlockedNumber(number)
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 showMessage(if (saved) "Caller added to the blocklist." else "That caller could not be blocked.")
                 refresh()
             }
@@ -449,11 +455,11 @@ class MainActivity : ComponentActivity() {
             showMessage("This call did not include a phone number to allow.")
             return
         }
-        databaseExecutor.execute {
+        executeDatabaseTask {
             storedNumberRepository.deleteBlockedNumber(number)
             val saved = storedNumberRepository.upsertAllowedNumber(number)
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 showMessage(if (saved) "Caller will always be allowed." else "That caller could not be allowed.")
                 refresh()
             }
@@ -467,10 +473,10 @@ class MainActivity : ComponentActivity() {
 
     private fun restoreBlockedNumber(entry: StoredNumberEntry) {
         val rawNumber = entry.displayNumber.ifBlank { entry.normalizedNumber }
-        databaseExecutor.execute {
+        executeDatabaseTask {
             val saved = storedNumberRepository.upsertBlockedNumber(rawNumber)
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 showMessage(if (saved) "Blocked number restored." else "That number could not be restored.")
                 refresh()
             }
@@ -512,14 +518,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addPrefix(rawPrefix: String, allow: Boolean) {
-        databaseExecutor.execute {
+        executeDatabaseTask {
             val saved = if (allow) {
                 storedNumberRepository.upsertAllowedPrefix(rawPrefix)
             } else {
                 storedNumberRepository.upsertBlockedPrefix(rawPrefix)
             }
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 showMessage(when {
                     !saved -> "Enter an area or country code like +44 or +1 555."
                     allow -> "Allowed code saved."
@@ -531,7 +537,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun removePrefix(entry: StoredNumberEntry) {
-        databaseExecutor.execute {
+        executeDatabaseTask {
             when (entry.listType) {
                 com.redwooddigital.callshield.data.StoredNumberListType.ALLOWED_PREFIX ->
                     storedNumberRepository.deleteAllowedPrefix(entry.displayNumber.ifBlank { entry.normalizedNumber })
@@ -539,7 +545,7 @@ class MainActivity : ComponentActivity() {
                     storedNumberRepository.deleteBlockedPrefix(entry.displayNumber.ifBlank { entry.normalizedNumber })
             }
             refreshScreeningRulesBlocking()
-            runOnUiThread {
+            runOnUiThreadIfAlive {
                 showMessage("Code removed.")
                 refresh()
             }
@@ -558,6 +564,7 @@ class MainActivity : ComponentActivity() {
         actionLabel: String? = null,
         onAction: (() -> Unit)? = null,
     ) {
+        if (!callbackGate.isAlive) return
         message = CallShieldMessage(
             id = ++nextMessageId,
             text = text,
@@ -568,6 +575,25 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshScreeningRulesBlocking() {
         ScreeningRulesRefresher.refreshBlocking(applicationContext)
+    }
+
+    private fun executeDatabaseTask(task: () -> Unit) {
+        if (!callbackGate.isAlive || databaseExecutor.isShutdown) return
+        try {
+            databaseExecutor.execute {
+                if (callbackGate.isAlive) {
+                    task()
+                }
+            }
+        } catch (exception: RejectedExecutionException) {
+            if (callbackGate.isAlive) throw exception
+        }
+    }
+
+    private fun runOnUiThreadIfAlive(block: () -> Unit) {
+        runOnUiThread {
+            callbackGate.runIfAlive(block)
+        }
     }
 
     private fun shouldShowOnboarding(): Boolean =
