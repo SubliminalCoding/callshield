@@ -122,6 +122,7 @@ private fun ProtectionDashboard(state: CallShieldUiState) {
         BlockedCallStats.from(
             entries = state.statsCalls,
             nowEpochMillis = System.currentTimeMillis(),
+            zoneId = java.time.ZoneId.systemDefault(),
             topLimit = 3,
             dayCount = 7,
         )

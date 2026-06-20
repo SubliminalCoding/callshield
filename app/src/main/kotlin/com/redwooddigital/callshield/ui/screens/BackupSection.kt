@@ -36,6 +36,8 @@ import com.redwooddigital.callshield.data.StoredNumberListType
 import com.redwooddigital.callshield.data.StoredNumberRepositories
 import com.redwooddigital.callshield.screening.BlockedCallAction
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
+import com.redwooddigital.callshield.ui.backup.BackupPendingImportState
+import com.redwooddigital.callshield.ui.backup.BackupPendingImportState.Companion.MODE_NONE
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.SectionCard
@@ -67,12 +69,19 @@ fun BackupSection(
     val modeSettings = remember { ScreeningModeSettings(context) }
 
     var status by remember { mutableStateOf<String?>(null) }
-    var mode by remember { mutableStateOf(PassphraseMode.NONE) }
+    var modeName by rememberSaveable { mutableStateOf(MODE_NONE) }
+    var pendingImportUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    fun rememberPendingState(state: BackupPendingImportState) {
+        modeName = state.modeName
+        pendingImportUriString = state.pendingImportUriString
+    }
     // rememberSaveable so the passphrase survives Activity recreation (rotation,
     // process death) while the SAF picker is in front — otherwise the export
     // callback would resume with an empty passphrase (callshield-3rx).
     var passphrase by rememberSaveable { mutableStateOf("") }
-    var pendingImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val pendingImportState = BackupPendingImportState(modeName, pendingImportUriString)
+    val mode = runCatching { PassphraseMode.valueOf(pendingImportState.modeName) }
+        .getOrDefault(PassphraseMode.NONE)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(BACKUP_MIME),
@@ -101,8 +110,7 @@ fun BackupSection(
         if (uri == null) {
             status = "Import cancelled."
         } else {
-            pendingImportUri = uri
-            mode = PassphraseMode.IMPORT
+            rememberPendingState(BackupPendingImportState.none().withSelectedImport(uri.toString()))
         }
     }
 
@@ -121,7 +129,7 @@ fun BackupSection(
                 text = "Export blocklist",
                 onClick = {
                     passphrase = ""
-                    mode = PassphraseMode.EXPORT
+                    rememberPendingState(BackupPendingImportState.export())
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -148,17 +156,15 @@ fun BackupSection(
             value = passphrase,
             onValueChange = { passphrase = it },
             onDismiss = {
-                mode = PassphraseMode.NONE
+                rememberPendingState(pendingImportState.cleared())
                 passphrase = ""
-                pendingImportUri = null
             },
             onConfirm = {
                 val pass = passphrase
-                val importUri = pendingImportUri
-                mode = PassphraseMode.NONE
+                val importUri = pendingImportState.pendingImportUriString?.let(android.net.Uri::parse)
+                rememberPendingState(pendingImportState.cleared())
                 if (importing) {
                     passphrase = ""
-                    pendingImportUri = null
                     if (importUri != null) {
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
