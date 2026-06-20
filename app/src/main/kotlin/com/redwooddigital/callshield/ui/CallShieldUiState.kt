@@ -71,6 +71,7 @@ class CallShieldActions(
     val onRequestContactsForScreening: () -> Unit,
     val onRequestNotificationsPermission: () -> Unit,
     val onRequestBatteryOptimizationExemption: () -> Unit,
+    val onRefreshState: () -> Unit,
     val onAddBlockedPrefix: (String) -> Unit,
     val onAddAllowedPrefix: (String) -> Unit,
     val onRemovePrefix: (StoredNumberEntry) -> Unit,

@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
         onRequestContactsForScreening = ::requestContactsForScreening,
         onRequestNotificationsPermission = ::requestNotificationsPermission,
         onRequestBatteryOptimizationExemption = ::requestBatteryOptimizationExemption,
+        onRefreshState = ::refresh,
         onAddBlockedPrefix = { raw -> addPrefix(raw, allow = false) },
         onAddAllowedPrefix = { raw -> addPrefix(raw, allow = true) },
         onRemovePrefix = ::removePrefix,
