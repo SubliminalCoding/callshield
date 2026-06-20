@@ -17,3 +17,12 @@ fun permissionPromptOutcome(granted: Boolean, showRationale: Boolean): Permissio
         showRationale -> PermissionPromptOutcome.CAN_RETRY
         else -> PermissionPromptOutcome.DIRECT_TO_SETTINGS
     }
+
+/**
+ * Whether to surface the "open app settings" prompt. Only for an explicit
+ * user-initiated grant request — never for the silent on-launch auto-requests,
+ * which otherwise nag a permanently-denied user on every launch/rotation
+ * (callshield-6yn).
+ */
+fun shouldDirectToSettings(userInitiated: Boolean, outcome: PermissionPromptOutcome): Boolean =
+    userInitiated && outcome == PermissionPromptOutcome.DIRECT_TO_SETTINGS

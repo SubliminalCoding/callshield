@@ -44,6 +44,7 @@ import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PermissionPromptOutcome
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
 import com.redwooddigital.callshield.ui.permissionPromptOutcome
+import com.redwooddigital.callshield.ui.shouldDirectToSettings
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -289,8 +290,19 @@ class MainActivity : ComponentActivity() {
      * calls. On GrapheneOS you can pair this with Contact Scopes to expose an
      * empty contacts list — we never read contacts for the blocklist itself.
      */
+    // True only while a permission request the USER explicitly initiated is in
+    // flight, so the "open Settings" prompt never fires for the silent on-launch
+    // auto-requests (callshield-6yn).
+    private var permissionRequestUserInitiated = false
+
     private fun maybeRequestContactsForScreening() {
-        if (!isPermissionGranted(Manifest.permission.READ_CONTACTS)) requestContactsForScreening()
+        if (!isPermissionGranted(Manifest.permission.READ_CONTACTS)) {
+            launchPermissionRequest(
+                Manifest.permission.READ_CONTACTS,
+                REQUEST_CONTACTS_FOR_SCREENING,
+                userInitiated = false,
+            )
+        }
     }
 
     private fun requestContactsForScreening() {
@@ -299,9 +311,10 @@ class MainActivity : ComponentActivity() {
             refresh()
             return
         }
-        requestPermissions(
-            arrayOf(Manifest.permission.READ_CONTACTS),
+        launchPermissionRequest(
+            Manifest.permission.READ_CONTACTS,
             REQUEST_CONTACTS_FOR_SCREENING,
+            userInitiated = true,
         )
     }
 
@@ -313,7 +326,13 @@ class MainActivity : ComponentActivity() {
     private fun maybeRequestNotificationsPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (!callHandlingSettingsRepository.currentSettings().blockedCallAlertsEnabled) return
-        if (!isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)) requestNotificationsPermission()
+        if (!isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)) {
+            launchPermissionRequest(
+                Manifest.permission.POST_NOTIFICATIONS,
+                REQUEST_POST_NOTIFICATIONS,
+                userInitiated = false,
+            )
+        }
     }
 
     private fun requestNotificationsPermission() {
@@ -327,10 +346,16 @@ class MainActivity : ComponentActivity() {
             refresh()
             return
         }
-        requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+        launchPermissionRequest(
+            Manifest.permission.POST_NOTIFICATIONS,
             REQUEST_POST_NOTIFICATIONS,
+            userInitiated = true,
         )
+    }
+
+    private fun launchPermissionRequest(permission: String, requestCode: Int, userInitiated: Boolean) {
+        permissionRequestUserInitiated = userInitiated
+        requestPermissions(arrayOf(permission), requestCode)
     }
 
     private fun isPermissionGranted(permission: String): Boolean {
@@ -365,10 +390,17 @@ class MainActivity : ComponentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CONTACTS_FOR_SCREENING || requestCode == REQUEST_POST_NOTIFICATIONS) {
+            // Consume the user-initiated flag for this result; only an explicit
+            // grant tap may surface the Settings prompt, never the on-launch
+            // auto-requests (callshield-6yn).
+            val userInitiated = permissionRequestUserInitiated
+            permissionRequestUserInitiated = false
             if (requestCode == REQUEST_CONTACTS_FOR_SCREENING) {
                 refreshScreeningRulesBlocking()
-                if (runtimePermissionOutcome(Manifest.permission.READ_CONTACTS, grantResults) ==
-                    PermissionPromptOutcome.DIRECT_TO_SETTINGS
+                if (shouldDirectToSettings(
+                        userInitiated,
+                        runtimePermissionOutcome(Manifest.permission.READ_CONTACTS, grantResults),
+                    )
                 ) {
                     showMessage(
                         text = "Turn on Contacts access in Settings so CallShield can screen calls from saved contacts.",
@@ -376,8 +408,10 @@ class MainActivity : ComponentActivity() {
                         onAction = ::openAppSettings,
                     )
                 }
-            } else if (runtimePermissionOutcome(Manifest.permission.POST_NOTIFICATIONS, grantResults) ==
-                PermissionPromptOutcome.DIRECT_TO_SETTINGS
+            } else if (shouldDirectToSettings(
+                    userInitiated,
+                    runtimePermissionOutcome(Manifest.permission.POST_NOTIFICATIONS, grantResults),
+                )
             ) {
                 showMessage(
                     text = "Turn on notifications in Settings so CallShield can alert you about blocked calls.",

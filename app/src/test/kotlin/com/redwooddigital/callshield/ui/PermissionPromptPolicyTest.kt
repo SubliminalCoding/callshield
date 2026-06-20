@@ -33,4 +33,26 @@ class PermissionPromptPolicyTest {
             permissionPromptOutcome(granted = false, showRationale = false),
         )
     }
+
+    @Test
+    fun automaticPermanentDenialDoesNotDirectToSettings() {
+        assertEquals(
+            false,
+            shouldDirectToSettings(
+                userInitiated = false,
+                outcome = PermissionPromptOutcome.DIRECT_TO_SETTINGS,
+            ),
+        )
+    }
+
+    @Test
+    fun userInitiatedPermanentDenialDirectsToSettings() {
+        assertEquals(
+            true,
+            shouldDirectToSettings(
+                userInitiated = true,
+                outcome = PermissionPromptOutcome.DIRECT_TO_SETTINGS,
+            ),
+        )
+    }
 }
