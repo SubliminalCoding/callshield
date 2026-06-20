@@ -59,14 +59,26 @@ class ShareToBlockActivity : ComponentActivity() {
         val number = uiState.sharedNumber ?: return
         uiState = uiState.copy(isWorking = true, message = null)
         databaseExecutor.execute {
-            val saved = repository.upsertBlockedNumber(number.normalizedNumber)
-            if (saved) ScreeningRulesRefresher.refreshAsync(this)
+            val existingEntry = repository.blockedEntries()
+                .firstOrNull { it.normalizedNumber == number.normalizedNumber }
+            val plan = ShareBlockPlan.forExistingEntry(existingEntry)
+            val saved = if (plan.createdBlockedRule) {
+                repository.upsertBlockedNumber(number.normalizedNumber)
+            } else {
+                true
+            }
+            if (saved && plan.createdBlockedRule) ScreeningRulesRefresher.refreshAsync(this)
             runOnUiThread {
                 uiState = uiState.copy(
                     isWorking = false,
                     saved = saved,
+                    shareBlockPlan = if (saved) plan else null,
                     message = if (saved) {
-                        "${number.normalizedNumber} was added to your blocklist."
+                        if (plan.createdBlockedRule) {
+                            "${number.normalizedNumber} was added to your blocklist."
+                        } else {
+                            "${number.normalizedNumber} was already on your blocklist."
+                        }
                     } else {
                         "That number could not be blocked."
                     },
@@ -77,15 +89,23 @@ class ShareToBlockActivity : ComponentActivity() {
 
     private fun undoSharedNumber() {
         val number = uiState.sharedNumber ?: return
+        val plan = uiState.shareBlockPlan ?: return
         uiState = uiState.copy(isWorking = true, message = null)
         databaseExecutor.execute {
-            repository.deleteBlockedNumber(number.normalizedNumber)
-            ScreeningRulesRefresher.refreshAsync(this)
+            if (plan.createdBlockedRule) {
+                repository.deleteBlockedNumber(number.normalizedNumber)
+                ScreeningRulesRefresher.refreshAsync(this)
+            }
             runOnUiThread {
                 uiState = uiState.copy(
                     isWorking = false,
                     saved = false,
-                    message = "Removed from your blocklist.",
+                    shareBlockPlan = null,
+                    message = if (plan.createdBlockedRule) {
+                        "Removed from your blocklist."
+                    } else {
+                        "Kept your existing blocklist entry."
+                    },
                 )
             }
         }
@@ -96,6 +116,7 @@ private data class ShareToBlockUiState(
     val sharedNumber: SharedPhoneNumber? = null,
     val isWorking: Boolean = false,
     val saved: Boolean = false,
+    val shareBlockPlan: ShareBlockPlan? = null,
     val message: String? = null,
 )
 
