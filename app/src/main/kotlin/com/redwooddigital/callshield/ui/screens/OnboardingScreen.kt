@@ -89,11 +89,13 @@ fun OnboardingScreen(
                     enabled = state.roleIsHeld || state.role.actionEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                SecondaryButton(
-                    text = "Skip for now",
-                    onClick = actions.onFinishOnboarding,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (!state.roleIsHeld) {
+                    SecondaryButton(
+                        text = "Skip for now",
+                        onClick = actions.onFinishOnboarding,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
