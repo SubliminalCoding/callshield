@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.backup.BackupEntry
 import com.redwooddigital.callshield.backup.BackupSettings
+import com.redwooddigital.callshield.backup.BackupImportPolicy
 import com.redwooddigital.callshield.backup.BackupMerge
 import com.redwooddigital.callshield.backup.BlocklistBackup
 import com.redwooddigital.callshield.backup.BlocklistBackupCodec
@@ -267,17 +268,25 @@ private fun runImport(
         ).map { it.toBackupEntry() }
     val result = BackupMerge.merge(existing, backup.entries)
 
-    for (entry in result.added) {
-        val raw = entry.displayNumber.ifBlank { entry.normalizedNumber }
-        when (entry.listType) {
-            StoredNumberListType.BLOCKED -> repo.upsertBlockedNumber(raw, entry.label)
-            StoredNumberListType.ALLOWED -> repo.upsertAllowedNumber(raw, entry.label)
-            StoredNumberListType.BLOCKED_PREFIX -> repo.upsertBlockedPrefix(raw)
-            StoredNumberListType.ALLOWED_PREFIX -> repo.upsertAllowedPrefix(raw)
-        }
-    }
-    backup.settings?.let { applySettings(it, settingsRepo, modeSettings) }
-    ScreeningRulesRefresher.refreshAsync(context)
+    BackupImportPolicy.finalizeImport(
+        writes = {
+            for (entry in result.added) {
+                // Persist the authoritative E.164 number, not the (possibly
+                // local-format) display text, so valid rules actually save (kn7).
+                val raw = BackupImportPolicy.rawForUpsert(entry)
+                when (entry.listType) {
+                    StoredNumberListType.BLOCKED -> repo.upsertBlockedNumber(raw, entry.label)
+                    StoredNumberListType.ALLOWED -> repo.upsertAllowedNumber(raw, entry.label)
+                    StoredNumberListType.BLOCKED_PREFIX -> repo.upsertBlockedPrefix(raw)
+                    StoredNumberListType.ALLOWED_PREFIX -> repo.upsertAllowedPrefix(raw)
+                }
+            }
+            backup.settings?.let { applySettings(it, settingsRepo, modeSettings) }
+        },
+        // Refresh synchronously (we're on Dispatchers.IO) so screening reflects the
+        // import before we report success — no stale-rules race (2np).
+        refreshRules = { ScreeningRulesRefresher.refreshBlocking(context) },
+    )
 
     val added = result.added.size
     val skipped = result.skipped.size
