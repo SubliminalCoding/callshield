@@ -21,6 +21,21 @@ class SharedPhoneNumberExtractorTest {
     }
 
     @Test
+    fun keepsInternationalPlusWhenSharedTextContainsPercentEscape() {
+        val number = SharedPhoneNumberExtractor.extract("Spam: +44 20 7946 0958 seen on site%2Fpage")
+
+        assertEquals("+442079460958", number?.normalizedNumber)
+    }
+
+    @Test
+    fun extractsPhoneNumberOnNextLineAfterSeparateDigitToken() {
+        val number = SharedPhoneNumberExtractor.extract("Order 12345\n555-123-4567")
+
+        assertEquals("555-123-4567", number?.displayNumber)
+        assertEquals("+15551234567", number?.normalizedNumber)
+    }
+
+    @Test
     fun extractsTelUriAndDecodesEscapedPlus() {
         val number = SharedPhoneNumberExtractor.extract("tel:%2B15551234567")
 

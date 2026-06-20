@@ -48,7 +48,7 @@ object SharedPhoneNumberExtractor {
             raw
         } else {
         runCatching {
-            URLDecoder.decode(raw, StandardCharsets.UTF_8.name())
+            URLDecoder.decode(raw.replace("+", "%2B"), StandardCharsets.UTF_8.name())
         }.getOrDefault(raw)
         }
 }
