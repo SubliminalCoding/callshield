@@ -16,3 +16,11 @@ MARCHING_ORDERS.md
 
 # bv (beads viewer) local config and caches
 .bv/
+
+# internal build/agent artifacts (not part of the app)
+.autopilot/
+.beads/
+MARCHING_ORDERS.md
+UX_BRIEF.md
+docs/feature-status/
+CallResponse
