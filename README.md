@@ -1,8 +1,11 @@
 # CallShield
 
-A privacy-respecting **call blocker for GrapheneOS** that works in **secondary
-user profiles**. Built on Android's `CallScreeningService` — no default-dialer
-takeover, no call-log access, fully offline-capable.
+A privacy-respecting **Android call blocker** — works on **any Android phone**
+(Android 10+), and especially well on **GrapheneOS**. Built on standard Android
+`CallScreeningService` + `ROLE_CALL_SCREENING` (no GrapheneOS-specific APIs) — no
+default-dialer takeover, no call-log access, fully offline-capable. If your phone
+uses more than one profile, turn it on in each; on a typical single-profile phone
+there's nothing extra to do.
 
 ## Status
 Early build. Core screening skeleton and the pure-Kotlin blocklist decision

@@ -84,12 +84,12 @@ fun OnboardingScreen(
 
         RevealOnEntry(index = 2, motion = motion) {
             SectionCard(
-                title = "Profiles matter",
-                subtitle = "Set it up anywhere you answer calls.",
+                title = "Using more than one profile?",
+                subtitle = "Most phones don't need this.",
                 icon = Icons.Filled.Person,
             ) {
                 Text(
-                    text = "On GrapheneOS, call protection works only in the profile currently on screen. Install CallShield and turn it on in both owner and secondary profiles if you use both.",
+                    text = "If this phone has more than one profile (like a work profile), turn CallShield on in each profile where you answer calls — Android only screens calls in the profile you're currently using. On a single-profile phone, you're all set once it's on.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

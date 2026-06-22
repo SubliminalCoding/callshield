@@ -70,10 +70,24 @@ class ScreeningRoleOnboardingTest {
         assertGrapheneOsProfileGuidance(ui)
     }
 
+    @Test
+    fun multiProfilePhoneShowsGenericProfileGuidance() {
+        val ui = ScreeningRoleOnboarding.render(
+            ScreeningRoleState(
+                isAvailable = true,
+                isHeld = true,
+                requestWasDenied = false,
+                isMultiUser = true,
+            )
+        )
+
+        assertTrue(ui.profileGuidance.contains("more than one profile"))
+        assertTrue(ui.profileGuidance.contains("only screens calls in the profile"))
+        assertFalse(ui.profileGuidance.contains("GrapheneOS"))
+    }
+
+    // Default (single-profile) phones — the common case — show NO profile guidance.
     private fun assertGrapheneOsProfileGuidance(ui: ScreeningRoleUi) {
-        assertTrue(ui.profileGuidance.contains("owner profile"))
-        assertTrue(ui.profileGuidance.contains("secondary profile"))
-        assertTrue(ui.profileGuidance.contains("foreground profile"))
-        assertTrue(ui.profileGuidance.contains("backgrounded secondary profile will not screen"))
+        assertTrue(ui.profileGuidance.isEmpty())
     }
 }

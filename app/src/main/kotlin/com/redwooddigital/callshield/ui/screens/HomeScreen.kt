@@ -60,9 +60,9 @@ fun HomeScreen(
             isProtected = state.roleIsHeld,
             blockedCount = state.blockedCount,
             supportingText = if (state.roleIsHeld) {
-                "CallShield is checking calls in this profile. Turn it on in each profile where you answer calls."
+                "CallShield is checking your incoming calls before they ring."
             } else {
-                "Turn on CallShield in this profile to start blocking unwanted calls."
+                "Turn on CallShield to start blocking unwanted calls."
             },
             actionText = if (state.roleIsHeld) {
                 null
@@ -82,7 +82,7 @@ fun HomeScreen(
         if (!state.roleIsHeld) {
             SectionCard(
                 title = "Why setup matters",
-                subtitle = "Each Android profile has its own call protection.",
+                subtitle = "CallShield needs permission to screen your calls.",
                 icon = Icons.Filled.Warning,
             ) {
                 Text(

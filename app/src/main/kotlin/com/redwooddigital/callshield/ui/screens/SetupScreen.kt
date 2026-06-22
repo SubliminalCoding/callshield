@@ -29,20 +29,24 @@ fun SetupScreen(
             onAction = if (!state.roleIsHeld && state.role.actionEnabled) actions.onRequestRole else null,
         )
 
-        SectionCard(
-            title = "Profile coverage",
-            subtitle = if (state.roleIsHeld) {
-                "This profile is protected while it is open."
-            } else {
-                "Turn on each profile where you answer calls."
-            },
-            icon = if (state.roleIsHeld) Icons.Filled.CheckCircle else Icons.Filled.Info,
-        ) {
-            Text(
-                text = state.role.profileGuidance,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        // Only relevant on phones with more than one profile; profileGuidance is
+        // empty (and this card hidden) on a typical single-profile phone.
+        if (state.role.profileGuidance.isNotEmpty()) {
+            SectionCard(
+                title = "Profile coverage",
+                subtitle = if (state.roleIsHeld) {
+                    "This profile is protected while it's the one you're using."
+                } else {
+                    "Turn on each profile where you answer calls."
+                },
+                icon = if (state.roleIsHeld) Icons.Filled.CheckCircle else Icons.Filled.Info,
+            ) {
+                Text(
+                    text = state.role.profileGuidance,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         DiagnosticsSection(state = state, actions = actions)

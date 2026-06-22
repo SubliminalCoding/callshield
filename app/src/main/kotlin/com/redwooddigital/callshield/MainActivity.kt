@@ -287,9 +287,24 @@ class MainActivity : ComponentActivity() {
             isAvailable = available,
             isHeld = held,
             requestWasDenied = roleRequestDenied,
+            isMultiUser = hasMultipleProfiles(),
         )
         return ScreeningRoleOnboarding.render(state) to held
     }
+
+    /**
+     * True only when the phone is set up with more than one profile/user (e.g. a
+     * work profile). On a typical single-profile phone this is false, so the
+     * multi-profile guidance stays hidden. Standard Android API — no platform
+     * assumptions.
+     */
+    private fun hasMultipleProfiles(): Boolean =
+        runCatching {
+            getSystemService(android.os.UserManager::class.java)
+                ?.userProfiles
+                ?.size
+                ?.let { it > 1 } == true
+        }.getOrDefault(false)
 
     private fun refresh() {
         if (!callbackGate.isAlive) return

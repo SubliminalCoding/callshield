@@ -52,9 +52,9 @@ fun DiagnosticsScreen(
                 DiagnosticStatusRow(
                     title = "Call screening role",
                     detail = if (state.roleIsHeld) {
-                        "CallShield can screen calls in this profile."
+                        "CallShield is allowed to screen your incoming calls."
                     } else {
-                        "Turn this on in each profile where you answer calls."
+                        "Turn this on so CallShield can screen your calls."
                     },
                     healthy = state.roleIsHeld,
                     actionText = if (!state.roleIsHeld && state.role.actionEnabled) state.role.actionText else null,
