@@ -48,6 +48,10 @@ class StoredNumberRepository(
         dao.deleteByNumber(StoredNumberListType.BLOCKED, entry.normalizedNumber)
     }
 
+    fun deleteAllowedEntry(entry: StoredNumberEntry) {
+        dao.deleteByNumber(StoredNumberListType.ALLOWED, entry.normalizedNumber)
+    }
+
     fun restoreBlockedEntry(entry: StoredNumberEntry): Boolean {
         val normalized = normalizedOrNull(entry.normalizedNumber) ?: return false
         dao.upsert(
@@ -69,6 +73,40 @@ class StoredNumberRepository(
                 displayNumber = rawNumber,
                 createdAtEpochMillis = clock(),
                 label = label?.trim()?.takeIf(String::isNotEmpty),
+            )
+        )
+        return true
+    }
+
+    fun replaceAllowedEntry(entry: StoredNumberEntry, rawNumber: String, label: String? = null): Boolean {
+        val normalized = normalizedOrNull(rawNumber) ?: return false
+        dao.deleteByNumber(StoredNumberListType.ALLOWED, entry.normalizedNumber)
+        dao.upsert(
+            StoredNumberEntry(
+                listType = StoredNumberListType.ALLOWED,
+                normalizedNumber = normalized,
+                displayNumber = rawNumber,
+                createdAtEpochMillis = clock(),
+                label = label?.trim()?.takeIf(String::isNotEmpty),
+            )
+        )
+        return true
+    }
+
+    fun replacePrefixEntry(entry: StoredNumberEntry, rawPrefix: String): Boolean {
+        val normalized = StoredNumberInput.prefixOrNull(rawPrefix) ?: return false
+        if (entry.listType != StoredNumberListType.BLOCKED_PREFIX &&
+            entry.listType != StoredNumberListType.ALLOWED_PREFIX
+        ) {
+            return false
+        }
+        dao.deleteByNumber(entry.listType, entry.normalizedNumber)
+        dao.upsert(
+            StoredNumberEntry(
+                listType = entry.listType,
+                normalizedNumber = normalized,
+                displayNumber = rawPrefix,
+                createdAtEpochMillis = clock(),
             )
         )
         return true

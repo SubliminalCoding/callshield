@@ -33,7 +33,7 @@ class CommunityBlocklistStore internal constructor(
     fun currentNumbers(): Set<String> =
         runCatching {
             if (!file.exists()) return emptySet()
-            file.readLines().mapNotNullTo(mutableSetOf()) { it.trim().ifEmpty { null } }
+            CommunityBlocklistParser.parse(file.readText())
         }.getOrElse { error ->
             warn("Unable to read community blocklist; treating as empty", error)
             emptySet()

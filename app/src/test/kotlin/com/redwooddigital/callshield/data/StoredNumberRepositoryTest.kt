@@ -87,6 +87,53 @@ class StoredNumberRepositoryTest {
     }
 
     @Test
+    fun replaceAllowedEntryUpdatesAllowedNumberAndLabel() {
+        repository.upsertAllowedNumber("+1 (555) 123-4567", label = "old")
+        val existing = repository.allowedEntries().single()
+
+        assertTrue(repository.replaceAllowedEntry(existing, "+1 (555) 987-6543", label = " trusted "))
+
+        val entries = repository.allowedEntries()
+        assertEquals(1, entries.size)
+        assertEquals("+15559876543", entries.single().normalizedNumber)
+        assertEquals("trusted", entries.single().label)
+    }
+
+    @Test
+    fun replaceAllowedEntryRejectsInvalidNumberWithoutDeletingExistingEntry() {
+        repository.upsertAllowedNumber("+1 (555) 123-4567", label = "old allow")
+        val existing = repository.allowedEntries().single()
+
+        assertFalse(repository.replaceAllowedEntry(existing, " --- ", label = "bad edit"))
+
+        val entries = repository.allowedEntries()
+        assertEquals(1, entries.size)
+        assertEquals("+15551234567", entries.single().normalizedNumber)
+        assertEquals("old allow", entries.single().label)
+    }
+
+    @Test
+    fun replacePrefixEntryUpdatesPrefixInSameList() {
+        repository.upsertBlockedPrefix("+44")
+        val existing = repository.blockedPrefixEntries().single()
+
+        assertTrue(repository.replacePrefixEntry(existing, "+1"))
+
+        assertEquals(setOf("+1"), repository.currentRuleSets().blockedPrefixes)
+        assertEquals(emptySet<String>(), repository.currentRuleSets().allowedPrefixes)
+    }
+
+    @Test
+    fun replacePrefixEntryRejectsInvalidPrefixWithoutDeletingExistingEntry() {
+        repository.upsertAllowedPrefix("+44")
+        val existing = repository.allowedPrefixEntries().single()
+
+        assertFalse(repository.replacePrefixEntry(existing, " --- "))
+
+        assertEquals(setOf("+44"), repository.currentRuleSets().allowedPrefixes)
+    }
+
+    @Test
     fun restoreBlockedEntryPreservesLabel() {
         val removed = StoredNumberEntry(
             listType = StoredNumberListType.BLOCKED,

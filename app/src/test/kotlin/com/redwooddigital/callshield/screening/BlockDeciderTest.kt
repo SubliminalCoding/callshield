@@ -277,6 +277,43 @@ class BlockDeciderTest {
     }
 
     @Test
+    fun notVerifiedAndUnknownVerificationDoNotBlockByThemselves() {
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559999999",
+                callerVerificationStatus = CallerVerificationStatus.NOT_VERIFIED,
+                autoBlockFailedVerification = true,
+            )
+        )
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15559999999",
+                callerVerificationStatus = CallerVerificationStatus.UNKNOWN,
+                autoBlockFailedVerification = true,
+            )
+        )
+    }
+
+    @Test
+    fun allowedPrefixWinsOverFailedVerificationAutoBlock() {
+        BlockDecider.replaceRuleSets(
+            ScreeningRuleSets(
+                blockedNumbers = emptySet(),
+                allowedPrefixes = setOf("+1555"),
+            )
+        )
+
+        val decision = BlockDecider.decide(
+            rawNumber = "+15559999999",
+            callerVerificationStatus = CallerVerificationStatus.FAILED,
+            autoBlockFailedVerification = true,
+        )
+
+        assertFalse(decision.shouldBlock)
+        assertEquals(BlockRule.ALLOWLIST, decision.rule)
+    }
+
+    @Test
     fun withheldCallerIsAllowedWhenToggleIsOff() {
         assertFalse(BlockDecider.shouldBlock(rawNumber = "", blockWithheldNumbers = false))
     }
@@ -289,6 +326,20 @@ class BlockDeciderTest {
     @Test
     fun withheldToggleDoesNotBlockKnownNumberByItself() {
         assertFalse(BlockDecider.shouldBlock(rawNumber = "+15559999999", blockWithheldNumbers = true))
+    }
+
+    @Test
+    fun quietHoursPrecedesWithheldCallerRule() {
+        val decision = BlockDecider.decide(
+            rawNumber = "",
+            ruleSets = ScreeningRuleSets(blockedNumbers = emptySet()),
+            blockWithheldNumbers = true,
+            quietHoursSchedule = quietHours(days = setOf(DayOfWeek.MONDAY)),
+            currentTime = quietTime(DayOfWeek.MONDAY, 22 * 60 + 30),
+        )
+
+        assertTrue(decision.shouldBlock)
+        assertEquals(BlockRule.QUIET_HOURS, decision.rule)
     }
 
     @Test
@@ -338,6 +389,31 @@ class BlockDeciderTest {
                 rawNumber = "(555) 123-9999",
                 blockNeighborSpoofNumbers = true,
                 ownNumber = "+1 (555) 123-4567",
+            )
+        )
+    }
+
+    @Test
+    fun neighborSpoofDoesNotBlockSameSubscriberOrNonNanpNumbers() {
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15551234567",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+15551234567",
+            )
+        )
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+442071234567",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+15551234567",
+            )
+        )
+        assertFalse(
+            BlockDecider.shouldBlock(
+                rawNumber = "+15551239999",
+                blockNeighborSpoofNumbers = true,
+                ownNumber = "+442071234567",
             )
         )
     }
@@ -643,6 +719,30 @@ class BlockDeciderTest {
         )
 
         assertFalse(decision.shouldBlock)
+    }
+
+    @Test
+    fun quietHoursWindowStartIsInclusiveAndEndIsExclusive() {
+        val schedule = quietHours(
+            days = setOf(DayOfWeek.MONDAY),
+            start = 22 * 60,
+            end = 23 * 60,
+        )
+
+        assertTrue(schedule.isActiveAt(quietTime(DayOfWeek.MONDAY, 22 * 60)))
+        assertFalse(schedule.isActiveAt(quietTime(DayOfWeek.MONDAY, 23 * 60)))
+    }
+
+    @Test
+    fun quietHoursWindowWithEmptyDaysOrEqualTimesIsInactive() {
+        assertFalse(
+            quietHours(days = emptySet())
+                .isActiveAt(quietTime(DayOfWeek.MONDAY, 22 * 60 + 30))
+        )
+        assertFalse(
+            quietHours(days = setOf(DayOfWeek.MONDAY), start = 22 * 60, end = 22 * 60)
+                .isActiveAt(quietTime(DayOfWeek.MONDAY, 22 * 60))
+        )
     }
 
     private fun quietHours(

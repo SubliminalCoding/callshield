@@ -19,17 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
-import com.redwooddigital.callshield.ui.BlockWinMoment
-import com.redwooddigital.callshield.ui.BlockWinMomentTrigger
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
@@ -52,12 +47,6 @@ fun CallLogScreen(
     modifier: Modifier = Modifier,
 ) {
     val motion = CallShieldTheme.motion
-    var nextWinMomentId by remember { mutableStateOf(0L) }
-    var winMoment by remember { mutableStateOf<BlockWinMoment?>(null) }
-    fun celebrateBlock() {
-        nextWinMomentId += 1
-        winMoment = BlockWinMoment(id = nextWinMomentId, trigger = BlockWinMomentTrigger.RECENT_CALL_BLOCKED)
-    }
     val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     val blockedNumbers = remember(state.blockedEntries) {
         state.blockedEntries.map { it.normalizedNumber }.toSet()
@@ -108,10 +97,7 @@ fun CallLogScreen(
                                 isBlocked = entry.normalizedNumber in blockedNumbers,
                                 isAllowed = entry.normalizedNumber in allowedNumbers,
                                 savedLabel = entry.normalizedNumber?.let(labelsByNumber::get),
-                                onBlock = {
-                                    actions.onBlockScreenedCall(entry)
-                                    celebrateBlock()
-                                },
+                                onBlock = { actions.onBlockScreenedCall(entry) },
                                 onAllow = { actions.onAllowScreenedCall(entry) },
                             )
                         }
@@ -121,7 +107,7 @@ fun CallLogScreen(
         }
         }
         BlockWinMomentOverlay(
-            moment = winMoment,
+            moment = state.blockWinMoment,
             hapticsEnabled = state.blockWinHapticsEnabled,
             modifier = Modifier
                 .align(Alignment.TopCenter)

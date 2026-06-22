@@ -36,6 +36,7 @@ import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.data.StoredNumberListType
 import com.redwooddigital.callshield.data.StoredNumberRepositories
 import com.redwooddigital.callshield.screening.BlockedCallAction
+import com.redwooddigital.callshield.screening.CallHandlingSettings
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
 import com.redwooddigital.callshield.ui.backup.BackupPendingImportState
 import com.redwooddigital.callshield.ui.backup.BackupPendingImportState.Companion.MODE_NONE
@@ -266,18 +267,25 @@ private fun runImport(
         repo.blockedEntries() + repo.allowedEntries() +
             repo.blockedPrefixEntries() + repo.allowedPrefixEntries()
         ).map { it.toBackupEntry() }
+    val previousSettings = settingsRepo.currentSettings()
+    val previousContactsOnlyMode = modeSettings.isContactsOnlyMode()
+    val writtenEntries = mutableListOf<BackupEntry>()
     val result = BackupMerge.merge(existing, backup.entries)
 
     val writeSummary = BackupImportPolicy.finalizeImport(
         writes = {
             val summary = BackupImportPolicy.writeEntries(result.added) { entry, raw ->
-                when (entry.listType) {
+                val saved = when (entry.listType) {
                     StoredNumberListType.BLOCKED -> repo.upsertBlockedNumber(raw, entry.label)
                     StoredNumberListType.ALLOWED -> repo.upsertAllowedNumber(raw, entry.label)
                     StoredNumberListType.BLOCKED_PREFIX -> repo.upsertBlockedPrefix(raw)
                     StoredNumberListType.ALLOWED_PREFIX -> repo.upsertAllowedPrefix(raw)
                     else -> false
                 }
+                if (saved) {
+                    writtenEntries += entry
+                }
+                saved
             }
             backup.settings?.let { applySettings(it, settingsRepo, modeSettings) }
             summary
@@ -285,6 +293,16 @@ private fun runImport(
         // Refresh synchronously (we're on Dispatchers.IO) so screening reflects the
         // import before we report success — no stale-rules race (2np).
         refreshRules = { ScreeningRulesRefresher.refreshBlocking(context) },
+        rollback = {
+            rollbackImport(
+                repo = repo,
+                settingsRepo = settingsRepo,
+                modeSettings = modeSettings,
+                writtenEntries = writtenEntries,
+                previousSettings = previousSettings,
+                previousContactsOnlyMode = previousContactsOnlyMode,
+            )
+        },
     )
 
     val added = writeSummary.successful
@@ -313,6 +331,43 @@ private fun applySettings(
     settingsRepo.setOwnNumber(s.ownNumber)
     settingsRepo.setBlockedCallAlertsEnabled(s.blockedCallAlertsEnabled)
     modeSettings.setContactsOnlyMode(s.contactsOnlyMode)
+}
+
+private fun rollbackImport(
+    repo: com.redwooddigital.callshield.data.StoredNumberRepository,
+    settingsRepo: CallHandlingSettingsRepository,
+    modeSettings: ScreeningModeSettings,
+    writtenEntries: List<BackupEntry>,
+    previousSettings: CallHandlingSettings,
+    previousContactsOnlyMode: Boolean,
+) {
+    writtenEntries.asReversed().forEach { entry ->
+        when (entry.listType) {
+            StoredNumberListType.BLOCKED -> repo.deleteBlockedNumber(entry.normalizedNumber)
+            StoredNumberListType.ALLOWED -> repo.deleteAllowedNumber(entry.normalizedNumber)
+            StoredNumberListType.BLOCKED_PREFIX -> repo.deleteBlockedPrefix(entry.normalizedNumber)
+            StoredNumberListType.ALLOWED_PREFIX -> repo.deleteAllowedPrefix(entry.normalizedNumber)
+        }
+    }
+    restoreSettings(previousSettings, previousContactsOnlyMode, settingsRepo, modeSettings)
+}
+
+private fun restoreSettings(
+    s: CallHandlingSettings,
+    contactsOnlyMode: Boolean,
+    settingsRepo: CallHandlingSettingsRepository,
+    modeSettings: ScreeningModeSettings,
+) {
+    settingsRepo.setBlockedCallAction(s.blockedCallAction)
+    settingsRepo.setSkipBlockedCallLog(s.skipBlockedCallLog)
+    settingsRepo.setSkipBlockedCallNotification(s.skipBlockedCallNotification)
+    settingsRepo.setAutoBlockFailedVerification(s.autoBlockFailedVerification)
+    settingsRepo.setBlockWithheldNumbers(s.blockWithheldNumbers)
+    settingsRepo.setBlockNeighborSpoofNumbers(s.blockNeighborSpoofNumbers)
+    settingsRepo.setOwnNumber(s.ownNumber)
+    settingsRepo.setBlockedCallAlertsEnabled(s.blockedCallAlertsEnabled)
+    settingsRepo.setQuietHoursSchedule(s.quietHoursSchedule)
+    modeSettings.setContactsOnlyMode(contactsOnlyMode)
 }
 
 private fun plural(count: Int, word: String): String = if (count == 1) word else "${word}s"

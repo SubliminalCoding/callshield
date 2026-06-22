@@ -29,4 +29,14 @@ class StoredNumberInputTest {
     fun normalizedOrNullRejectsNumbersLongerThanE164() {
         assertNull(StoredNumberInput.normalizedOrNull("+1234567890123456"))
     }
+
+    @Test
+    fun normalizedOrNullRejectsOneDigitCountryCode() {
+        assertNull(StoredNumberInput.normalizedOrNull("+1"))
+    }
+
+    @Test
+    fun prefixOrNullAcceptsOneDigitCountryCode() {
+        assertEquals("+1", StoredNumberInput.prefixOrNull("+1"))
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,8 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
-import com.redwooddigital.callshield.ui.BlockWinMoment
-import com.redwooddigital.callshield.ui.BlockWinMomentTrigger
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
@@ -63,12 +62,7 @@ fun BlocklistScreen(
 ) {
     val motion = CallShieldTheme.motion
     val editing = state.editingNumber
-    var nextWinMomentId by remember { mutableStateOf(0L) }
-    var winMoment by remember { mutableStateOf<BlockWinMoment?>(null) }
-    fun celebrate(trigger: BlockWinMomentTrigger) {
-        nextWinMomentId += 1
-        winMoment = BlockWinMoment(id = nextWinMomentId, trigger = trigger)
-    }
+    val editingAllowed = state.editingAllowedNumber
     val blockedNumbers = remember(state.blockedEntries) {
         state.blockedEntries.map { it.normalizedNumber }.toSet()
     }
@@ -83,6 +77,9 @@ fun BlocklistScreen(
     }
     var labelText by remember(editing?.normalizedNumber) {
         mutableStateOf(editing?.label.orEmpty())
+    }
+    var allowedLabelText by remember(editingAllowed?.normalizedNumber) {
+        mutableStateOf(editingAllowed?.label.orEmpty())
     }
 
     Box(modifier = modifier) {
@@ -110,7 +107,6 @@ fun BlocklistScreen(
                 onSubmit = { raw ->
                     actions.onSubmitBlockedNumberWithLabel(raw, labelText)
                     if (editing == null) {
-                        celebrate(BlockWinMomentTrigger.NEW_BLOCKED_NUMBER)
                         labelText = ""
                     }
                 },
@@ -120,6 +116,40 @@ fun BlocklistScreen(
                 onSecondary = if (editing != null) actions.onCancelEdit else null,
                 allowPaste = true,
                 onPickContact = if (editing == null) actions.onPickBlockedContact else null,
+            )
+        }
+
+        SectionCard(
+            title = if (editingAllowed != null) "Edit allowed number" else "Allow a number",
+            subtitle = "Trusted callers ring normally unless you explicitly block the same number.",
+            icon = Icons.Filled.CheckCircle,
+        ) {
+            OutlinedTextField(
+                value = allowedLabelText,
+                onValueChange = { allowedLabelText = it },
+                label = { Text("Label or note") },
+                placeholder = { Text("Doctor office") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            )
+            NumberEntryField(
+                label = "Phone number",
+                placeholder = "(555) 123-4567",
+                buttonText = if (editingAllowed != null) "Save allowed number" else "Allow this number",
+                onSubmit = { raw ->
+                    actions.onSubmitAllowedNumberWithLabel(raw, allowedLabelText)
+                    if (editingAllowed == null) {
+                        allowedLabelText = ""
+                    }
+                },
+                initialValue = editingAllowed?.let { it.displayNumber.ifBlank { it.normalizedNumber } } ?: "",
+                resetKey = editingAllowed?.normalizedNumber ?: "new-allowed",
+                secondaryButtonText = if (editingAllowed != null) "Cancel" else null,
+                onSecondary = if (editingAllowed != null) actions.onCancelEdit else null,
+                allowPaste = true,
             )
         }
 
@@ -133,11 +163,9 @@ fun BlocklistScreen(
                     recentBlockableCalls.forEach { entry ->
                         RecentCallBlockRow(
                             entry = entry,
-                            onBlock = {
-                                ScreenedCallLogNumber.savableValue(entry)
-                                    ?.let(actions.onSubmitBlockedNumber)
-                                celebrate(BlockWinMomentTrigger.RECENT_CALL_BLOCKED)
-                            },
+	                            onBlock = {
+	                                actions.onBlockScreenedCall(entry)
+	                            },
                         )
                     }
                 }
@@ -175,9 +203,45 @@ fun BlocklistScreen(
                 }
             }
         }
+
+        SectionCard(
+            title = "Allowed numbers",
+            subtitle = numberCountLabel(
+                state.allowedEntries.size,
+                zero = "Nothing allowed yet",
+                singular = "number allowed",
+                plural = "numbers allowed",
+            ),
+        ) {
+            AnimatedContent(
+                targetState = state.allowedEntries.isEmpty(),
+                transitionSpec = {
+                    motion.expandFadeTransform()
+                },
+                label = "allowed list state",
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyState(
+                        icon = Icons.Filled.CheckCircle,
+                        title = "No allowed numbers yet",
+                        message = "Add trusted callers above when you want them to ring normally.",
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.allowedEntries.forEach { entry ->
+                            SwipeToRemoveNumberRow(
+                                entry = entry,
+                                onEdit = { actions.onStartEditAllowed(entry) },
+                                onRemove = { actions.onRemoveAllowed(entry) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
         }
         BlockWinMomentOverlay(
-            moment = winMoment,
+            moment = state.blockWinMoment,
             hapticsEnabled = state.blockWinHapticsEnabled,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -289,11 +353,16 @@ private fun RecentCallBlockRow(
     }
 }
 
-private fun numberCountLabel(count: Int): String =
+private fun numberCountLabel(
+    count: Int,
+    zero: String = "Nothing blocked yet",
+    singular: String = "number blocked",
+    plural: String = "numbers blocked",
+): String =
     when (count) {
-        0 -> "Nothing blocked yet"
-        1 -> "1 number blocked"
-        else -> "$count numbers blocked"
+        0 -> zero
+        1 -> "1 $singular"
+        else -> "$count $plural"
     }
 
 private fun secondaryLine(entry: StoredNumberEntry): String? =

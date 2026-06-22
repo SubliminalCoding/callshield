@@ -45,9 +45,14 @@ class CallShieldScreeningService : CallScreeningService() {
         // caller-number / rule-loading mismatch (incl. GrapheneOS-specific behavior).
         Log.i(
             TAG,
-            "onScreenCall handle=${callDetails.handle} number=$number " +
-                "verstat=$callerVerificationStatus block=${decision.shouldBlock} " +
-                "rule=${decision.rule} | ${BlockDecider.debugRuleSummary()}",
+            ScreeningLogPolicy.infoMessage(
+                handle = callDetails.handle,
+                number = number,
+                callerVerificationStatus = callerVerificationStatus,
+                decision = decision,
+                ruleSummary = BlockDecider.debugRuleSummary(),
+                includeCallerIdentifiers = BuildConfig.DEBUG,
+            ),
         )
 
         ScreenedCallLogger.recordAsync(this, number, flags, decision.rule)

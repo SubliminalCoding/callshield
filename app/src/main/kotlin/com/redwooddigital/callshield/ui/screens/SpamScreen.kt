@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -31,12 +32,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.redwooddigital.callshield.data.StoredNumberInput
+import com.redwooddigital.callshield.data.StoredNumberEntry
+import com.redwooddigital.callshield.data.StoredNumberListType
+import com.redwooddigital.callshield.screening.BlockedCallAction
 import com.redwooddigital.callshield.screening.QuietHoursPolicy
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.QuietHoursWindow
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
+import com.redwooddigital.callshield.ui.QuietHoursUiPolicy
 import com.redwooddigital.callshield.ui.SpamProtectionSummaryPolicy
 import com.redwooddigital.callshield.ui.components.EmptyState
 import com.redwooddigital.callshield.ui.components.NumberEntryField
@@ -44,6 +49,7 @@ import com.redwooddigital.callshield.ui.components.NumberRow
 import com.redwooddigital.callshield.ui.components.PrimaryButton
 import com.redwooddigital.callshield.ui.components.ScreenScaffold
 import com.redwooddigital.callshield.ui.components.SectionCard
+import com.redwooddigital.callshield.ui.components.SecondaryButton
 import com.redwooddigital.callshield.ui.components.ToggleCard
 import java.time.DayOfWeek
 
@@ -53,6 +59,9 @@ fun SpamScreen(
     actions: CallShieldActions,
     modifier: Modifier = Modifier,
 ) {
+    val editingBlockedPrefix = state.editingPrefix?.takeIf { it.listType == StoredNumberListType.BLOCKED_PREFIX }
+    val editingAllowedPrefix = state.editingPrefix?.takeIf { it.listType == StoredNumberListType.ALLOWED_PREFIX }
+
     ScreenScaffold(modifier = modifier) {
         SectionCard(
             title = "Spam rules",
@@ -87,6 +96,8 @@ fun SpamScreen(
             }
         }
 
+        BlockedCallHandlingCard(state, actions)
+
         QuietHoursCard(state, actions)
 
         SectionCard(
@@ -119,19 +130,26 @@ fun SpamScreen(
 
         OwnNumberCard(state, actions)
 
+        CommunityBlocklistCard(state, actions)
+
         SectionCard(
-            title = "Blocked area and country codes",
+            title = if (editingBlockedPrefix != null) "Edit blocked code" else "Blocked area and country codes",
             subtitle = "Block a whole country code, area code, or business range.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
                 label = "Code or range to block",
                 placeholder = "+44",
-                buttonText = "Block code",
+                buttonText = if (editingBlockedPrefix != null) "Save blocked code" else "Block code",
                 onSubmit = actions.onAddBlockedPrefix,
+                initialValue = editingBlockedPrefix?.let { it.displayNumber.ifBlank { it.normalizedNumber } } ?: "",
+                resetKey = editingBlockedPrefix?.normalizedNumber ?: "new-blocked-prefix",
+                secondaryButtonText = if (editingBlockedPrefix != null) "Cancel" else null,
+                onSecondary = if (editingBlockedPrefix != null) actions.onCancelEdit else null,
                 errorText = "Enter an area or country code like +44 or +1 555.",
                 formatInput = { it },
                 valueForSubmit = { it.trim() },
+                isValidForSubmit = { StoredNumberInput.prefixOrNull(it) != null },
             )
             PrefixList(
                 entries = state.blockedPrefixEntries,
@@ -143,18 +161,23 @@ fun SpamScreen(
         }
 
         SectionCard(
-            title = "Always allowed codes",
+            title = if (editingAllowedPrefix != null) "Edit allowed code" else "Always allowed codes",
             subtitle = "Let trusted country codes, area codes, or ranges ring normally.",
             icon = Icons.Filled.Lock,
         ) {
             NumberEntryField(
                 label = "Code or range to allow",
                 placeholder = "+44 20",
-                buttonText = "Allow code",
+                buttonText = if (editingAllowedPrefix != null) "Save allowed code" else "Allow code",
                 onSubmit = actions.onAddAllowedPrefix,
+                initialValue = editingAllowedPrefix?.let { it.displayNumber.ifBlank { it.normalizedNumber } } ?: "",
+                resetKey = editingAllowedPrefix?.normalizedNumber ?: "new-allowed-prefix",
+                secondaryButtonText = if (editingAllowedPrefix != null) "Cancel" else null,
+                onSecondary = if (editingAllowedPrefix != null) actions.onCancelEdit else null,
                 errorText = "Enter an area or country code like +44 or +1 555.",
                 formatInput = { it },
                 valueForSubmit = { it.trim() },
+                isValidForSubmit = { StoredNumberInput.prefixOrNull(it) != null },
             )
             PrefixList(
                 entries = state.allowedPrefixEntries,
@@ -163,6 +186,55 @@ fun SpamScreen(
                 emptyTitle = "No allowed codes yet",
                 emptyMessage = "Add a trusted code or range when you want those calls to ring normally.",
             )
+        }
+    }
+}
+
+@Composable
+private fun BlockedCallHandlingCard(state: CallShieldUiState, actions: CallShieldActions) {
+    val rejectMode = state.settings.blockedCallAction == BlockedCallAction.REJECT
+
+    SectionCard(
+        title = "Blocked-call handling",
+        subtitle = if (rejectMode) "Reject blocked calls before they ring." else "Let blocked calls ring quietly.",
+        icon = Icons.Filled.Phone,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = rejectMode,
+                    onClick = { actions.onSetBlockedCallAction(BlockedCallAction.REJECT) },
+                    label = { Text("Reject") },
+                )
+                FilterChip(
+                    selected = !rejectMode,
+                    onClick = { actions.onSetBlockedCallAction(BlockedCallAction.SILENCE) },
+                    label = { Text("Silence") },
+                )
+            }
+            ToggleCard(
+                title = "Skip call log",
+                description = "Do not add rejected blocked calls to the phone call log.",
+                checked = state.settings.skipBlockedCallLog,
+                onCheckedChange = actions.onToggleSkipBlockedCallLog,
+                icon = Icons.Filled.Phone,
+                enabled = rejectMode,
+            )
+            ToggleCard(
+                title = "Skip missed-call notification",
+                description = "Do not show system missed-call notifications for rejected blocked calls.",
+                checked = state.settings.skipBlockedCallNotification,
+                onCheckedChange = actions.onToggleSkipBlockedCallNotification,
+                icon = Icons.Filled.Notifications,
+                enabled = rejectMode,
+            )
+            if (!rejectMode) {
+                Text(
+                    text = "Skip options only apply when blocked calls are rejected.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -177,7 +249,7 @@ private fun QuietHoursCard(state: CallShieldUiState, actions: CallShieldActions)
 
     SectionCard(
         title = "Quiet hours",
-        subtitle = quietHoursSubtitle(schedule),
+        subtitle = QuietHoursUiPolicy.subtitle(schedule),
         icon = Icons.Filled.Lock,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -357,7 +429,8 @@ private fun QuietHoursWindowRow(window: QuietHoursWindow, onRemove: () -> Unit) 
                     .padding(end = 8.dp),
             ) {
                 Text(
-                    text = "${formatQuietTime(window.startMinuteOfDay)}-${formatQuietTime(window.endMinuteOfDay)}",
+                    text = "${QuietHoursUiPolicy.formatQuietTime(window.startMinuteOfDay)}-" +
+                        QuietHoursUiPolicy.formatQuietTime(window.endMinuteOfDay),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -410,17 +483,6 @@ private fun DayOfWeek.shortLabel(): String =
         DayOfWeek.SUNDAY -> "Sun"
     }
 
-private fun quietHoursSubtitle(schedule: QuietHoursSchedule): String =
-    when {
-        !SpamProtectionSummaryPolicy.isQuietHoursActive(schedule) -> "Off"
-        schedule.windows.isEmpty() -> "On - no windows"
-        schedule.windows.size == 1 -> {
-            val window = schedule.windows.first()
-            "On - ${formatQuietTime(window.startMinuteOfDay)}-${formatQuietTime(window.endMinuteOfDay)}"
-        }
-        else -> "On - ${schedule.windows.size} windows"
-    }
-
 private fun parseQuietTime(text: String): Int? {
     val parts = text.trim().split(":")
     if (parts.size != 2) return null
@@ -430,16 +492,9 @@ private fun parseQuietTime(text: String): Int? {
     return hour * 60 + minute
 }
 
-private fun formatQuietTime(minuteOfDay: Int): String {
-    val normalized = minuteOfDay.coerceIn(0, QuietHoursWindow.MINUTES_PER_DAY - 1)
-    val hour = normalized / 60
-    val minute = normalized % 60
-    return hour.toString().padStart(2, '0') + ":" + minute.toString().padStart(2, '0')
-}
-
 @Composable
 private fun PrefixList(
-    entries: List<com.redwooddigital.callshield.data.StoredNumberEntry>,
+    entries: List<StoredNumberEntry>,
     actions: CallShieldActions,
     emptyIcon: ImageVector,
     emptyTitle: String,
@@ -460,9 +515,75 @@ private fun PrefixList(
             entries.forEach { entry ->
                 NumberRow(
                     number = entry.displayNumber.ifBlank { entry.normalizedNumber },
+                    onEdit = { actions.onStartEditPrefix(entry) },
                     onRemove = { actions.onRemovePrefix(entry) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun CommunityBlocklistCard(state: CallShieldUiState, actions: CallShieldActions) {
+    var sourceText by remember(state.communitySourceUrl) { mutableStateOf(state.communitySourceUrl) }
+
+    SectionCard(
+        title = "Community blocklist",
+        subtitle = communityBlocklistSubtitle(state.communityBlocklistCount),
+        icon = Icons.Filled.Warning,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(
+                value = sourceText,
+                onValueChange = { sourceText = it },
+                label = { Text("Source URL") },
+                placeholder = { Text("https://example.org/blocklist.txt") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                PrimaryButton(
+                    text = "Save source",
+                    onClick = { actions.onSaveCommunitySourceUrl(sourceText) },
+                    modifier = Modifier.weight(1f),
+                )
+                SecondaryButton(
+                    text = "Clear source",
+                    onClick = {
+                        sourceText = ""
+                        actions.onClearCommunitySourceUrl()
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = state.communitySourceUrl.isNotBlank(),
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                SecondaryButton(
+                    text = "Refresh now",
+                    onClick = actions.onRefreshCommunityBlocklist,
+                    modifier = Modifier.weight(1f),
+                    enabled = state.communitySourceUrl.isNotBlank(),
+                )
+                SecondaryButton(
+                    text = "Import file",
+                    onClick = actions.onImportCommunityBlocklist,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            SecondaryButton(
+                text = "Clear imported list",
+                onClick = actions.onClearCommunityBlocklist,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = state.communityBlocklistCount > 0,
+            )
         }
     }
 }
@@ -562,6 +683,13 @@ private fun activeSpamRuleCount(state: CallShieldUiState): Int {
         allowedPrefixCount = state.allowedPrefixEntries.size,
     )
 }
+
+private fun communityBlocklistSubtitle(count: Int): String =
+    when (count) {
+        0 -> "No community numbers loaded"
+        1 -> "1 community number loaded"
+        else -> "$count community numbers loaded"
+    }
 
 private fun ownNumberSubtitle(state: CallShieldUiState): String =
     when {

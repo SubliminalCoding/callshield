@@ -53,12 +53,18 @@ object BackupImportPolicy {
     fun finalizeImport(
         writes: () -> BackupImportWriteSummary,
         refreshRules: () -> Boolean,
+        rollback: () -> Unit = {},
     ): BackupImportWriteSummary {
-        val result = writes()
-        if (!refreshRules()) {
-            throw IllegalStateException("Imported rules could not be loaded for screening.")
+        try {
+            val result = writes()
+            if (!refreshRules()) {
+                throw IllegalStateException("Imported rules could not be loaded for screening.")
+            }
+            return result
+        } catch (error: Throwable) {
+            runCatching { rollback() }
+            throw error
         }
-        return result
     }
 }
 

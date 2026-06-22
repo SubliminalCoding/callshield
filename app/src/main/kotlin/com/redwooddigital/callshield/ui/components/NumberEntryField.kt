@@ -47,6 +47,7 @@ fun NumberEntryField(
     errorText: String = "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code.",
     formatInput: (String) -> String = PhoneNumberEntryFormatter::formatForEditing,
     valueForSubmit: (String) -> String = PhoneNumberEntryFormatter::valueForSubmit,
+    isValidForSubmit: (String) -> Boolean = { StoredNumberInput.normalizedOrNull(it) != null },
 ) {
     // Use TextFieldValue (not a bare String) so we control the cursor. After the
     // as-you-type formatter inserts "(", ")", spaces or "-", a String field would
@@ -116,7 +117,7 @@ fun NumberEntryField(
                 text = buttonText,
                 onClick = {
                     val raw = valueForSubmit(text.text)
-                    if (StoredNumberInput.normalizedOrNull(raw) == null) {
+                    if (!isValidForSubmit(raw)) {
                         error = errorText
                         return@PrimaryButton
                     }

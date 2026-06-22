@@ -14,27 +14,36 @@ import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.redwooddigital.callshield.data.CallHandlingSettingsRepository
 import com.redwooddigital.callshield.data.CallShieldDatabase
 import com.redwooddigital.callshield.data.CommunityBlocklistStore
+import com.redwooddigital.callshield.data.CommunitySourceSettings
 import com.redwooddigital.callshield.data.ContactNumberSource
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.ScreenedCallLogRepository
 import com.redwooddigital.callshield.data.ScreeningModeSettings
 import com.redwooddigital.callshield.data.StoredNumberEntry
+import com.redwooddigital.callshield.data.StoredNumberListType
 import com.redwooddigital.callshield.data.StoredNumberRepository
+import com.redwooddigital.callshield.network.BlocklistSourceUrl
+import com.redwooddigital.callshield.network.CommunityBlocklistRefresher
+import com.redwooddigital.callshield.network.RefreshResult
 import com.redwooddigital.callshield.reliability.BatteryOptimizationPromptPolicy
 import com.redwooddigital.callshield.role.ScreeningRoleOnboarding
 import com.redwooddigital.callshield.role.ScreeningRoleState
 import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.BlockDecider
+import com.redwooddigital.callshield.screening.BlockedCallAction
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
 import com.redwooddigital.callshield.ui.ActivityCallbackGate
+import com.redwooddigital.callshield.ui.BlockWinMoment
+import com.redwooddigital.callshield.ui.BlockWinMomentTrigger
 import com.redwooddigital.callshield.ui.DiagnosticsUiState
 import com.redwooddigital.callshield.ui.CallShieldActions
 import com.redwooddigital.callshield.ui.CallShieldApp
@@ -42,6 +51,7 @@ import com.redwooddigital.callshield.ui.CallShieldMessage
 import com.redwooddigital.callshield.ui.CallShieldUiState
 import com.redwooddigital.callshield.ui.PermissionPromptOutcome
 import com.redwooddigital.callshield.ui.PhoneNumberEntryFormatter
+import com.redwooddigital.callshield.ui.QuietHoursUiPolicy
 import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
 import com.redwooddigital.callshield.ui.permissionPromptOutcome
 import com.redwooddigital.callshield.ui.shouldDirectToSettings
@@ -70,12 +80,20 @@ class MainActivity : ComponentActivity() {
     private val callbackGate = ActivityCallbackGate()
     private var roleRequestDenied = false
     private var editingBlockedNumber: StoredNumberEntry? = null
+    private var editingAllowedNumber: StoredNumberEntry? = null
+    private var editingPrefix: StoredNumberEntry? = null
 
     private var uiState by mutableStateOf(initialState())
     private var nextMessageId = 0L
+    private var nextBlockWinMomentId = 0L
     private var message by mutableStateOf<CallShieldMessage?>(null)
 
     private lateinit var actions: CallShieldActions
+
+    private val communityImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            importCommunityBlocklist(uri)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,19 +154,37 @@ class MainActivity : ComponentActivity() {
         onRequestRole = ::requestScreeningRole,
         onSubmitBlockedNumber = ::submitBlockedNumber,
         onSubmitBlockedNumberWithLabel = ::submitBlockedNumberWithLabel,
+        onSubmitAllowedNumberWithLabel = ::submitAllowedNumberWithLabel,
         onPickBlockedContact = ::pickBlockedContact,
         onBlockScreenedCall = ::blockScreenedCall,
         onAllowScreenedCall = ::allowScreenedCall,
         onFinishOnboarding = ::finishOnboarding,
         onStartEditBlocked = { entry ->
             editingBlockedNumber = entry
+            editingAllowedNumber = null
+            editingPrefix = null
+            refresh()
+        },
+        onStartEditAllowed = { entry ->
+            editingAllowedNumber = entry
+            editingBlockedNumber = null
+            editingPrefix = null
+            refresh()
+        },
+        onStartEditPrefix = { entry ->
+            editingPrefix = entry
+            editingBlockedNumber = null
+            editingAllowedNumber = null
             refresh()
         },
         onCancelEdit = {
             editingBlockedNumber = null
+            editingAllowedNumber = null
+            editingPrefix = null
             refresh()
         },
         onRemoveBlocked = ::removeBlockedNumber,
+        onRemoveAllowed = ::removeAllowedNumber,
         onToggleFailedVerification = { checked ->
             callHandlingSettingsRepository.setAutoBlockFailedVerification(checked)
             refresh()
@@ -171,6 +207,38 @@ class MainActivity : ComponentActivity() {
             if (checked) maybeRequestNotificationsPermission()
             refresh()
         },
+        onSetBlockedCallAction = { action ->
+            callHandlingSettingsRepository.setBlockedCallAction(action)
+            showMessage(
+                when (action) {
+                    BlockedCallAction.REJECT -> "Blocked calls will be rejected."
+                    BlockedCallAction.SILENCE -> "Blocked calls will ring quietly."
+                }
+            )
+            refresh()
+        },
+        onToggleSkipBlockedCallLog = { checked ->
+            callHandlingSettingsRepository.setSkipBlockedCallLog(checked)
+            showMessage(
+                if (checked) {
+                    "Rejected blocked calls will skip the call log."
+                } else {
+                    "Rejected blocked calls can appear in the call log."
+                }
+            )
+            refresh()
+        },
+        onToggleSkipBlockedCallNotification = { checked ->
+            callHandlingSettingsRepository.setSkipBlockedCallNotification(checked)
+            showMessage(
+                if (checked) {
+                    "Rejected blocked calls will skip missed-call notifications."
+                } else {
+                    "Rejected blocked calls can show missed-call notifications."
+                }
+            )
+            refresh()
+        },
         onToggleBlockWinHaptics = { checked ->
             setBlockWinHapticsEnabled(checked)
             showMessage(if (checked) "Block haptics turned on." else "Block haptics turned off.")
@@ -184,6 +252,11 @@ class MainActivity : ComponentActivity() {
         onAddAllowedPrefix = { raw -> addPrefix(raw, allow = true) },
         onRemovePrefix = ::removePrefix,
         onSaveQuietHoursSchedule = ::saveQuietHoursSchedule,
+        onImportCommunityBlocklist = ::importCommunityBlocklist,
+        onClearCommunityBlocklist = ::clearCommunityBlocklist,
+        onSaveCommunitySourceUrl = ::saveCommunitySourceUrl,
+        onClearCommunitySourceUrl = ::clearCommunitySourceUrl,
+        onRefreshCommunityBlocklist = ::refreshCommunityBlocklist,
     )
 
     private fun initialState(): CallShieldUiState {
@@ -220,7 +293,10 @@ class MainActivity : ComponentActivity() {
         if (!callbackGate.isAlive) return
         val (roleUi, held) = currentRoleUi()
         val settings = callHandlingSettingsRepository.currentSettings()
-        val editing = editingBlockedNumber
+        val editingBlocked = editingBlockedNumber
+        val editingAllowed = editingAllowedNumber
+        val editingCurrentPrefix = editingPrefix
+        val blockWinMoment = uiState.blockWinMoment
         val contactsGranted = isPermissionGranted(Manifest.permission.READ_CONTACTS)
         val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
@@ -242,6 +318,7 @@ class MainActivity : ComponentActivity() {
                     emptySet()
                 }
             val community = CommunityBlocklistStore(appContext).currentNumbers()
+            val communitySourceUrl = CommunitySourceSettings(appContext).sourceUrl().orEmpty()
             val diagnosticRuleSets = baseRuleSets.copy(
                 blockedNumbers = baseRuleSets.blockedNumbers + community,
                 contactsOnlyMode = contactsOnly,
@@ -264,8 +341,13 @@ class MainActivity : ComponentActivity() {
                     statsCalls = log,
                     blockedCount = blockedCount,
                     blockWinHapticsEnabled = blockWinHapticsEnabled(),
-                    editingNumber = editing,
+                    blockWinMoment = blockWinMoment,
+                    editingNumber = editingBlocked,
+                    editingAllowedNumber = editingAllowed,
+                    editingPrefix = editingCurrentPrefix,
                     showOnboarding = shouldShowOnboarding(),
+                    communityBlocklistCount = community.size,
+                    communitySourceUrl = communitySourceUrl,
                     diagnostics = DiagnosticsUiState(
                         readContactsGranted = contactsGranted,
                         postNotificationsGranted = notificationsGranted,
@@ -472,8 +554,39 @@ class MainActivity : ComponentActivity() {
             refreshScreeningRulesBlocking()
             runOnUiThreadIfAlive {
                 editingBlockedNumber = null
+                if (saved && entryBeingEdited == null) {
+                    uiState = uiState.copy(
+                        blockWinMoment = nextBlockWinMoment(BlockWinMomentTrigger.NEW_BLOCKED_NUMBER),
+                    )
+                }
                 showMessage(if (saved) {
                     if (entryBeingEdited != null) "Blocked number updated." else "Number added to the blocklist."
+                } else {
+                    "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code."
+                })
+                refresh()
+            }
+        }
+    }
+
+    private fun submitAllowedNumberWithLabel(rawNumber: String, label: String?) {
+        val entryBeingEdited = editingAllowedNumber
+        executeDatabaseTask {
+            val saved = if (entryBeingEdited != null) {
+                storedNumberRepository.replaceAllowedEntry(entryBeingEdited, rawNumber, label)
+            } else {
+                storedNumberRepository.upsertAllowedNumber(rawNumber, label)
+            }
+            if (saved) {
+                storedNumberRepository.deleteBlockedNumber(rawNumber)
+            }
+            refreshScreeningRulesBlocking()
+            runOnUiThreadIfAlive {
+                if (saved) {
+                    editingAllowedNumber = null
+                }
+                showMessage(if (saved) {
+                    if (entryBeingEdited != null) "Allowed number updated." else "Number added to the allowlist."
                 } else {
                     "Enter a phone number like (555) 123-4567. For numbers outside the US, add the country code."
                 })
@@ -500,6 +613,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun removeAllowedNumber(entry: StoredNumberEntry) {
+        executeDatabaseTask {
+            storedNumberRepository.deleteAllowedEntry(entry)
+            refreshScreeningRulesBlocking()
+            runOnUiThreadIfAlive {
+                if (editingAllowedNumber?.normalizedNumber == entry.normalizedNumber) {
+                    editingAllowedNumber = null
+                }
+                showMessage("Allowed number removed.")
+                refresh()
+            }
+        }
+    }
+
     private fun blockScreenedCall(entry: ScreenedCallLogEntry) {
         val number = savableLogNumber(entry)
         if (number == null) {
@@ -511,6 +638,11 @@ class MainActivity : ComponentActivity() {
             val saved = storedNumberRepository.upsertBlockedNumber(number)
             refreshScreeningRulesBlocking()
             runOnUiThreadIfAlive {
+                if (saved) {
+                    uiState = uiState.copy(
+                        blockWinMoment = nextBlockWinMoment(BlockWinMomentTrigger.RECENT_CALL_BLOCKED),
+                    )
+                }
                 showMessage(if (saved) "Caller added to the blocklist." else "That caller could not be blocked.")
                 refresh()
             }
@@ -584,16 +716,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addPrefix(rawPrefix: String, allow: Boolean) {
+        val targetListType = if (allow) StoredNumberListType.ALLOWED_PREFIX else StoredNumberListType.BLOCKED_PREFIX
+        val entryBeingEdited = editingPrefix?.takeIf { entry ->
+            entry.listType == targetListType
+        }
         executeDatabaseTask {
-            val saved = if (allow) {
+            val saved = if (entryBeingEdited != null) {
+                storedNumberRepository.replacePrefixEntry(entryBeingEdited, rawPrefix)
+            } else if (allow) {
                 storedNumberRepository.upsertAllowedPrefix(rawPrefix)
             } else {
                 storedNumberRepository.upsertBlockedPrefix(rawPrefix)
             }
             refreshScreeningRulesBlocking()
             runOnUiThreadIfAlive {
+                if (saved) {
+                    editingPrefix = null
+                }
                 showMessage(when {
                     !saved -> "Enter an area or country code like +44 or +1 555."
+                    entryBeingEdited != null && allow -> "Allowed code updated."
+                    entryBeingEdited != null -> "Blocked code updated."
                     allow -> "Allowed code saved."
                     else -> "Blocked code saved."
                 })
@@ -612,6 +755,11 @@ class MainActivity : ComponentActivity() {
             }
             refreshScreeningRulesBlocking()
             runOnUiThreadIfAlive {
+                if (editingPrefix?.normalizedNumber == entry.normalizedNumber &&
+                    editingPrefix?.listType == entry.listType
+                ) {
+                    editingPrefix = null
+                }
                 showMessage("Code removed.")
                 refresh()
             }
@@ -619,10 +767,90 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveQuietHoursSchedule(schedule: QuietHoursSchedule) {
+        val previous = callHandlingSettingsRepository.currentSettings().quietHoursSchedule
         callHandlingSettingsRepository.setQuietHoursSchedule(schedule)
         refreshScreeningRulesBlocking()
-        showMessage(if (schedule.enabled) "Quiet hours saved." else "Quiet hours turned off.")
+        showMessage(QuietHoursUiPolicy.saveMessage(previous, schedule))
         refresh()
+    }
+
+    private fun importCommunityBlocklist() {
+        communityImportLauncher.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
+    }
+
+    private fun importCommunityBlocklist(uri: Uri?) {
+        if (uri == null) {
+            showMessage("Import cancelled.")
+            return
+        }
+        val appContext = applicationContext
+        executeDatabaseTask {
+            val result = runCatching {
+                val rawText = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Selected file could not be opened.")
+                CommunityBlocklistStore(appContext).import(rawText)
+            }
+            refreshScreeningRulesBlocking()
+            runOnUiThreadIfAlive {
+                showMessage(
+                    result.fold(
+                        onSuccess = { added ->
+                            if (added == 0) {
+                                "No new community numbers found."
+                            } else {
+                                "Imported $added ${plural(added, "community number")}."
+                            }
+                        },
+                        onFailure = { error -> "Couldn't import community list: ${error.message}" },
+                    )
+                )
+                refresh()
+            }
+        }
+    }
+
+    private fun clearCommunityBlocklist() {
+        executeDatabaseTask {
+            CommunityBlocklistStore(applicationContext).clear()
+            refreshScreeningRulesBlocking()
+            runOnUiThreadIfAlive {
+                showMessage("Community blocklist cleared.")
+                refresh()
+            }
+        }
+    }
+
+    private fun saveCommunitySourceUrl(rawUrl: String) {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank()) {
+            clearCommunitySourceUrl()
+            return
+        }
+        if (!BlocklistSourceUrl.isAllowed(trimmed)) {
+            showMessage("Enter an https URL with a host.")
+            refresh()
+            return
+        }
+        CommunitySourceSettings(this).setSourceUrl(trimmed)
+        showMessage("Community source saved.")
+        refresh()
+    }
+
+    private fun clearCommunitySourceUrl() {
+        CommunitySourceSettings(this).clearSourceUrl()
+        showMessage("Community source cleared.")
+        refresh()
+    }
+
+    private fun refreshCommunityBlocklist() {
+        val appContext = applicationContext
+        executeDatabaseTask {
+            val result = CommunityBlocklistRefresher(appContext).refreshConfigured()
+            runOnUiThreadIfAlive {
+                showMessage(messageForCommunityRefresh(result))
+                refresh()
+            }
+        }
     }
 
     private fun showMessage(
@@ -638,6 +866,9 @@ class MainActivity : ComponentActivity() {
             onAction = onAction,
         )
     }
+
+    private fun nextBlockWinMoment(trigger: BlockWinMomentTrigger): BlockWinMoment =
+        BlockWinMoment(id = ++nextBlockWinMomentId, trigger = trigger)
 
     private fun refreshScreeningRulesBlocking() {
         ScreeningRulesRefresher.refreshBlocking(applicationContext)
@@ -683,6 +914,21 @@ class MainActivity : ComponentActivity() {
             .apply()
         refresh()
     }
+
+    private fun messageForCommunityRefresh(result: RefreshResult): String =
+        when (result) {
+            is RefreshResult.Success ->
+                if (result.addedCount == 0) {
+                    "Community blocklist is already up to date."
+                } else {
+                    "Added ${result.addedCount} ${plural(result.addedCount, "community number")}."
+                }
+            RefreshResult.NoSourceConfigured -> "Save a community source URL first."
+            RefreshResult.InvalidUrl -> "Enter an https URL with a host."
+            is RefreshResult.Failed -> "Community refresh failed: ${result.message}"
+        }
+
+    private fun plural(count: Int, word: String): String = if (count == 1) word else "${word}s"
 
     companion object {
         private const val REQUEST_SCREENING_ROLE = 1

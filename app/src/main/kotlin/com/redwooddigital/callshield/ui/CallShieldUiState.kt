@@ -3,6 +3,7 @@ package com.redwooddigital.callshield.ui
 import com.redwooddigital.callshield.data.ScreenedCallLogEntry
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.role.ScreeningRoleUi
+import com.redwooddigital.callshield.screening.BlockedCallAction
 import com.redwooddigital.callshield.screening.CallHandlingSettings
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.ScreeningRuleSets
@@ -24,8 +25,13 @@ data class CallShieldUiState(
     val statsCalls: List<ScreenedCallLogEntry> = emptyList(),
     val blockedCount: Int = 0,
     val blockWinHapticsEnabled: Boolean = true,
+    val blockWinMoment: BlockWinMoment? = null,
     val editingNumber: StoredNumberEntry? = null,
+    val editingAllowedNumber: StoredNumberEntry? = null,
+    val editingPrefix: StoredNumberEntry? = null,
     val showOnboarding: Boolean = false,
+    val communityBlocklistCount: Int = 0,
+    val communitySourceUrl: String = "",
     val diagnostics: DiagnosticsUiState = DiagnosticsUiState(),
 )
 
@@ -55,18 +61,25 @@ class CallShieldActions(
     val onRequestRole: () -> Unit,
     val onSubmitBlockedNumber: (String) -> Unit,
     val onSubmitBlockedNumberWithLabel: (String, String?) -> Unit,
+    val onSubmitAllowedNumberWithLabel: (String, String?) -> Unit,
     val onPickBlockedContact: () -> Unit,
     val onBlockScreenedCall: (ScreenedCallLogEntry) -> Unit,
     val onAllowScreenedCall: (ScreenedCallLogEntry) -> Unit,
     val onFinishOnboarding: () -> Unit,
     val onStartEditBlocked: (StoredNumberEntry) -> Unit,
+    val onStartEditAllowed: (StoredNumberEntry) -> Unit,
+    val onStartEditPrefix: (StoredNumberEntry) -> Unit,
     val onCancelEdit: () -> Unit,
     val onRemoveBlocked: (StoredNumberEntry) -> Unit,
+    val onRemoveAllowed: (StoredNumberEntry) -> Unit,
     val onToggleFailedVerification: (Boolean) -> Unit,
     val onToggleWithheld: (Boolean) -> Unit,
     val onToggleNeighborSpoof: (Boolean) -> Unit,
     val onSaveOwnNumber: (String) -> Unit,
     val onToggleBlockedCallAlerts: (Boolean) -> Unit,
+    val onSetBlockedCallAction: (BlockedCallAction) -> Unit,
+    val onToggleSkipBlockedCallLog: (Boolean) -> Unit,
+    val onToggleSkipBlockedCallNotification: (Boolean) -> Unit,
     val onToggleBlockWinHaptics: (Boolean) -> Unit,
     val onRequestContactsForScreening: () -> Unit,
     val onRequestNotificationsPermission: () -> Unit,
@@ -76,4 +89,9 @@ class CallShieldActions(
     val onAddAllowedPrefix: (String) -> Unit,
     val onRemovePrefix: (StoredNumberEntry) -> Unit,
     val onSaveQuietHoursSchedule: (QuietHoursSchedule) -> Unit,
+    val onImportCommunityBlocklist: () -> Unit,
+    val onClearCommunityBlocklist: () -> Unit,
+    val onSaveCommunitySourceUrl: (String) -> Unit,
+    val onClearCommunitySourceUrl: () -> Unit,
+    val onRefreshCommunityBlocklist: () -> Unit,
 )

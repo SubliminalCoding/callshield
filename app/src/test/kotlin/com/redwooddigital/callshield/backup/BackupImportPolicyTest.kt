@@ -58,14 +58,52 @@ class BackupImportPolicyTest {
 
     @Test
     fun refreshFailurePreventsSuccessResult() {
+        var rolledBack = false
         val thrown = assertThrows(IllegalStateException::class.java) {
             BackupImportPolicy.finalizeImport(
                 writes = { BackupImportWriteSummary(successful = 1, failed = 0) },
                 refreshRules = { false },
+                rollback = { rolledBack = true },
             )
         }
 
         assertEquals("Imported rules could not be loaded for screening.", thrown.message)
+        assertEquals(true, rolledBack)
+    }
+
+    @Test
+    fun refreshFailureHappensAfterWritesHaveRun() {
+        var writesRan = false
+        var rolledBack = false
+
+        assertThrows(IllegalStateException::class.java) {
+            BackupImportPolicy.finalizeImport(
+                writes = {
+                    writesRan = true
+                    BackupImportWriteSummary(successful = 1, failed = 0)
+                },
+                refreshRules = { false },
+                rollback = { rolledBack = true },
+            )
+        }
+
+        assertEquals(true, writesRan)
+        assertEquals(true, rolledBack)
+    }
+
+    @Test
+    fun writeFailureAlsoRollsBackPartialMutation() {
+        var rolledBack = false
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            BackupImportPolicy.finalizeImport(
+                writes = { throw IllegalStateException("partial write failed") },
+                refreshRules = { true },
+                rollback = { rolledBack = true },
+            )
+        }
+
+        assertEquals("partial write failed", thrown.message)
+        assertEquals(true, rolledBack)
     }
 
     @Test

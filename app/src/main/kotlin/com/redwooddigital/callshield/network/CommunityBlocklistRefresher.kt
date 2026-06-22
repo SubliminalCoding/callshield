@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.redwooddigital.callshield.data.CommunityBlocklistStore
 import com.redwooddigital.callshield.data.CommunitySourceSettings
+import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -39,6 +40,9 @@ class CommunityBlocklistRefresher(context: Context) {
         return runCatching {
             val body = download(url)
             val added = CommunityBlocklistStore(appContext).import(body)
+            if (!ScreeningRulesRefresher.refreshBlocking(appContext)) {
+                return RefreshResult.Failed("Downloaded list was saved but screening rules could not be refreshed.")
+            }
             RefreshResult.Success(addedCount = added)
         }.getOrElse { error ->
             Log.w(TAG, "Community blocklist refresh failed", error)
