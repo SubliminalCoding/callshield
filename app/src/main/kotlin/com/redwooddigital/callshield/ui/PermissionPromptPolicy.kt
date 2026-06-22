@@ -26,3 +26,23 @@ fun permissionPromptOutcome(granted: Boolean, showRationale: Boolean): Permissio
  */
 fun shouldDirectToSettings(userInitiated: Boolean, outcome: PermissionPromptOutcome): Boolean =
     userInitiated && outcome == PermissionPromptOutcome.DIRECT_TO_SETTINGS
+
+/**
+ * Silent launch-time notification prompts should be opportunistic, not nagging:
+ * ask once when alerts are enabled and the runtime permission is still missing.
+ * Explicit user actions, such as tapping "Grant alerts" or turning alerts back
+ * on, bypass this policy and may request again.
+ */
+fun shouldAutoRequestNotificationsPermission(
+    atLeastTiramisu: Boolean,
+    alertsEnabled: Boolean,
+    permissionGranted: Boolean,
+    alreadyAutoPrompted: Boolean,
+): Boolean =
+    atLeastTiramisu && alertsEnabled && !permissionGranted && !alreadyAutoPrompted
+
+fun shouldRequestNotificationsPermissionForUserAction(
+    atLeastTiramisu: Boolean,
+    permissionGranted: Boolean,
+): Boolean =
+    atLeastTiramisu && !permissionGranted

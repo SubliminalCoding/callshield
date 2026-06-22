@@ -55,6 +55,8 @@ import com.redwooddigital.callshield.ui.QuietHoursUiPolicy
 import com.redwooddigital.callshield.ui.ScreenedCallLogNumber
 import com.redwooddigital.callshield.ui.permissionPromptOutcome
 import com.redwooddigital.callshield.ui.shouldDirectToSettings
+import com.redwooddigital.callshield.ui.shouldAutoRequestNotificationsPermission
+import com.redwooddigital.callshield.ui.shouldRequestNotificationsPermissionForUserAction
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -204,7 +206,7 @@ class MainActivity : ComponentActivity() {
         },
         onToggleBlockedCallAlerts = { checked ->
             callHandlingSettingsRepository.setBlockedCallAlertsEnabled(checked)
-            if (checked) maybeRequestNotificationsPermission()
+            if (checked) requestNotificationsPermissionForAlertsToggle()
             refresh()
         },
         onSetBlockedCallAction = { action ->
@@ -406,15 +408,36 @@ class MainActivity : ComponentActivity() {
      * denies it, blocking still works — the alert is simply suppressed.
      */
     private fun maybeRequestNotificationsPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (!callHandlingSettingsRepository.currentSettings().blockedCallAlertsEnabled) return
-        if (!isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)) {
-            launchPermissionRequest(
-                Manifest.permission.POST_NOTIFICATIONS,
-                REQUEST_POST_NOTIFICATIONS,
-                userInitiated = false,
+        val preferences = getSharedPreferences(UI_PREFS_NAME, MODE_PRIVATE)
+        if (!shouldAutoRequestNotificationsPermission(
+                atLeastTiramisu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                alertsEnabled = callHandlingSettingsRepository.currentSettings().blockedCallAlertsEnabled,
+                permissionGranted = isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS),
+                alreadyAutoPrompted = preferences.getBoolean(KEY_NOTIFICATION_PERMISSION_AUTO_PROMPTED, false),
             )
-        }
+        ) return
+
+        preferences.edit()
+            .putBoolean(KEY_NOTIFICATION_PERMISSION_AUTO_PROMPTED, true)
+            .apply()
+        launchPermissionRequest(
+            Manifest.permission.POST_NOTIFICATIONS,
+            REQUEST_POST_NOTIFICATIONS,
+            userInitiated = false,
+        )
+    }
+
+    private fun requestNotificationsPermissionForAlertsToggle() {
+        if (!shouldRequestNotificationsPermissionForUserAction(
+                atLeastTiramisu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                permissionGranted = isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS),
+            )
+        ) return
+        launchPermissionRequest(
+            Manifest.permission.POST_NOTIFICATIONS,
+            REQUEST_POST_NOTIFICATIONS,
+            userInitiated = true,
+        )
     }
 
     private fun requestNotificationsPermission() {
@@ -939,6 +962,7 @@ class MainActivity : ComponentActivity() {
         private const val KEY_ONBOARDING_SEEN = "seen"
         private const val UI_PREFS_NAME = "callshield_ui_preferences"
         private const val KEY_BLOCK_WIN_HAPTICS_ENABLED = "block_win_haptics_enabled"
+        private const val KEY_NOTIFICATION_PERMISSION_AUTO_PROMPTED = "notification_permission_auto_prompted"
 
         private val BLOCKED_DECISIONS = setOf(
             ScreenedCallLogPolicy.DECISION_REJECTED,

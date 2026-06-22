@@ -55,4 +55,83 @@ class PermissionPromptPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun launchNotificationPromptRequiresAndroid13AlertsAndMissingPermission() {
+        assertEquals(
+            true,
+            shouldAutoRequestNotificationsPermission(
+                atLeastTiramisu = true,
+                alertsEnabled = true,
+                permissionGranted = false,
+                alreadyAutoPrompted = false,
+            ),
+        )
+
+        assertEquals(
+            false,
+            shouldAutoRequestNotificationsPermission(
+                atLeastTiramisu = false,
+                alertsEnabled = true,
+                permissionGranted = false,
+                alreadyAutoPrompted = false,
+            ),
+        )
+        assertEquals(
+            false,
+            shouldAutoRequestNotificationsPermission(
+                atLeastTiramisu = true,
+                alertsEnabled = false,
+                permissionGranted = false,
+                alreadyAutoPrompted = false,
+            ),
+        )
+        assertEquals(
+            false,
+            shouldAutoRequestNotificationsPermission(
+                atLeastTiramisu = true,
+                alertsEnabled = true,
+                permissionGranted = true,
+                alreadyAutoPrompted = false,
+            ),
+        )
+    }
+
+    @Test
+    fun launchNotificationPromptIsOneShot() {
+        assertEquals(
+            false,
+            shouldAutoRequestNotificationsPermission(
+                atLeastTiramisu = true,
+                alertsEnabled = true,
+                permissionGranted = false,
+                alreadyAutoPrompted = true,
+            ),
+        )
+    }
+
+    @Test
+    fun userNotificationPromptRequiresAndroid13AndMissingPermission() {
+        assertEquals(
+            true,
+            shouldRequestNotificationsPermissionForUserAction(
+                atLeastTiramisu = true,
+                permissionGranted = false,
+            ),
+        )
+        assertEquals(
+            false,
+            shouldRequestNotificationsPermissionForUserAction(
+                atLeastTiramisu = false,
+                permissionGranted = false,
+            ),
+        )
+        assertEquals(
+            false,
+            shouldRequestNotificationsPermissionForUserAction(
+                atLeastTiramisu = true,
+                permissionGranted = true,
+            ),
+        )
+    }
 }
