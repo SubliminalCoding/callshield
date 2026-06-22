@@ -1,17 +1,17 @@
 # F-Droid metadata for CallShield.
 # Submit this as metadata/com.redwooddigital.callshield.yml in a merge request
-# to https://gitlab.com/fdroid/fdroiddata  (replace <USERNAME> with your Codeberg name).
+# to https://gitlab.com/fdroid/fdroiddata  (replace Subliminal_Z with your Codeberg name).
 Categories:
   - Phone & SMS
   - Security
 License: GPL-3.0-only
 AuthorName: Matthew Coleman
-SourceCode: https://codeberg.org/<USERNAME>/callshield
-IssueTracker: https://codeberg.org/<USERNAME>/callshield/issues
-Changelog: https://codeberg.org/<USERNAME>/callshield/releases
+SourceCode: https://codeberg.org/Subliminal_Z/callshield
+IssueTracker: https://codeberg.org/Subliminal_Z/callshield/issues
+Changelog: https://codeberg.org/Subliminal_Z/callshield/releases
 
 RepoType: git
-Repo: https://codeberg.org/<USERNAME>/callshield.git
+Repo: https://codeberg.org/Subliminal_Z/callshield.git
 
 Builds:
   - versionName: 0.1.0
