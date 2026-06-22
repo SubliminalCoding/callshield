@@ -66,8 +66,6 @@ fun BlockedCallsChart(
             .height(height),
     ) {
         val points = data.points
-        if (points.isEmpty()) return@Canvas
-
         val topPad = 10f
         val bottomPad = 8f
         val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
@@ -83,6 +81,8 @@ fun BlockedCallsChart(
             end = Offset(size.width, baselineY),
             strokeWidth = 1.5f,
         )
+
+        if (points.isEmpty()) return@Canvas
 
         // Smooth curve through the points using midpoint horizontal tangents.
         val linePath = Path()
