@@ -127,7 +127,7 @@ fun StatusHero(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 contentDescription = "$title. $stateWord. $indicatorText. $countLabel. $support"
             },
         shape = MaterialTheme.shapes.extraLarge,
