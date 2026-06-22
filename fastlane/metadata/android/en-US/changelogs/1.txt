@@ -1,0 +1,5 @@
+1.0
+First release.
+* On-device call blocking (blocklist/allowlist/prefixes)
+* Local spam heuristics, quiet-hours, community import
+* Encrypted backup, diagnostics, blocked-call alerts

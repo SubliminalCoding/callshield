@@ -1,5 +1,7 @@
 # CallShield
 
+_License: GPL-3.0-only_
+
 A privacy-respecting **Android call blocker** — works on **any Android phone**
 (Android 10+), and especially well on **GrapheneOS**. Built on standard Android
 `CallScreeningService` + `ROLE_CALL_SCREENING` (no GrapheneOS-specific APIs) — no

@@ -1,0 +1,18 @@
+CallShield blocks unwanted callers entirely on your device — no cloud lookups, no
+contact uploads, no tracking, no accounts. It uses Android's standard call
+screening so it never takes over your dialer and never reads your call log.
+
+Features:
+* Blocklist and allowlist by number, with a friendly editor and contact picker
+* Block whole area/country codes with prefix rules
+* Spam heuristics: block failed caller-ID checks (STIR/SHAKEN), hidden numbers,
+  and lookalike "neighbor-spoof" numbers — all evaluated locally
+* Opt-in community blocklists you import yourself; matched offline
+* Quiet-hours scheduling
+* Screened-call log and a "test a number" diagnostic so you can confirm it works
+* Encrypted export/import to move your list between phones or profiles
+* Optional alert when a call is blocked
+
+Privacy by design: works fully with the network permission denied. Built on
+CallScreeningService — not the default dialer, no READ_CALL_LOG. Works on any
+Android 10+ phone, and especially well on GrapheneOS.
