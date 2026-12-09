@@ -3,12 +3,12 @@ Categories:
   - Security
 License: GPL-3.0-only
 AuthorName: Matthew Coleman
-SourceCode: https://codeberg.org/Subliminal_Z/callshield
-IssueTracker: https://codeberg.org/Subliminal_Z/callshield/issues
-Changelog: https://codeberg.org/Subliminal_Z/callshield/releases
+SourceCode: https://github.com/SubliminalCoding/callshield
+IssueTracker: https://github.com/SubliminalCoding/callshield/issues
+Changelog: https://github.com/SubliminalCoding/callshield/releases
 
 RepoType: git
-Repo: https://codeberg.org/Subliminal_Z/callshield.git
+Repo: https://github.com/SubliminalCoding/callshield.git
 
 Builds:
   - versionName: 0.2.0
