@@ -5,12 +5,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val callShieldVersionCode = providers.gradleProperty("CALLSHIELD_VERSION_CODE")
-    .map(String::toInt)
-    .getOrElse(1)
-val callShieldVersionName = providers.gradleProperty("CALLSHIELD_VERSION_NAME")
-    .getOrElse("0.1.0")
-
 val releaseStoreFile = providers.gradleProperty("CALLSHIELD_RELEASE_STORE_FILE").orNull
 val releaseStorePassword = providers.gradleProperty("CALLSHIELD_RELEASE_STORE_PASSWORD").orNull
 val releaseKeyAlias = providers.gradleProperty("CALLSHIELD_RELEASE_KEY_ALIAS").orNull
@@ -30,8 +24,9 @@ android {
         applicationId = "com.redwooddigital.callshield"
         minSdk = 29
         targetSdk = 36
-        versionCode = callShieldVersionCode
-        versionName = callShieldVersionName
+        // Literal values: F-Droid's update checker reads these straight from this file.
+        versionCode = 2
+        versionName = "0.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -72,8 +67,11 @@ android {
 }
 
 kotlin {
-    // Foojay (settings.gradle.kts) provisions this JDK automatically.
-    jvmToolchain(17)
+    // Emit Java 17 bytecode using whatever JDK (17+) runs Gradle. No toolchain pin:
+    // F-Droid's build server has no matching JDK 17 and can't auto-provision one.
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 
 dependencies {
