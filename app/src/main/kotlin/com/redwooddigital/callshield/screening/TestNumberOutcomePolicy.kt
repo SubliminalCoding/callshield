@@ -28,6 +28,8 @@ object TestNumberOutcomePolicy {
             BlockRule.FAILED_VERIFICATION -> "Failed the carrier's caller-ID check."
             BlockRule.QUIET_HOURS -> "Blocked by your quiet-hours schedule."
             BlockRule.CONTACTS_ONLY -> "Not in your contacts (contacts-only mode is on)."
+            BlockRule.INTERNATIONAL -> "Calling from outside your country."
+            BlockRule.REPEAT_CALLER -> "Called again within ${RepeatCallerPolicy.WINDOW_MINUTES} minutes, so it rings."
             BlockRule.ALLOWLIST -> "Always allowed — it's on your allow list."
             BlockRule.NONE -> "No rule matched, so it would ring normally."
         }

@@ -29,12 +29,16 @@ class CallShieldScreeningService : CallScreeningService() {
         val number = callDetails.handle?.schemeSpecificPart
         val settings = CallHandlingSettingsRepository(this).currentSettings()
         val callerVerificationStatus = callerVerificationStatusFor(callDetails)
+        val nowMillis = System.currentTimeMillis()
+        val repeatCallers = RepeatCallerTracker(this)
         val decision = decisionForScreenedNumber(
             number = number,
             settings = settings,
             callerVerificationStatus = callerVerificationStatus,
             currentTime = LocalDateTime.now(),
+            isRepeatCall = repeatCallers.isRepeat(number, nowMillis),
         )
+        repeatCallers.record(number, decision, nowMillis)
         val flags = ScreeningResponsePolicy.flagsFor(
             block = decision.shouldBlock,
             settings = settings,
@@ -72,6 +76,7 @@ class CallShieldScreeningService : CallScreeningService() {
             flags = flags,
             rule = decision.rule,
             alertsEnabled = settings.blockedCallAlertsEnabled,
+            repeatCallersCanRetry = settings.letRepeatCallersThrough,
         )
     }
 
@@ -83,6 +88,7 @@ class CallShieldScreeningService : CallScreeningService() {
             settings: CallHandlingSettings,
             callerVerificationStatus: CallerVerificationStatus = CallerVerificationStatus.UNKNOWN,
             currentTime: LocalDateTime? = null,
+            isRepeatCall: Boolean = false,
         ): BlockDecision =
             BlockDecider.decide(
                 rawNumber = number.orEmpty(),
@@ -93,6 +99,10 @@ class CallShieldScreeningService : CallScreeningService() {
                 ownNumber = settings.ownNumber,
                 quietHoursSchedule = settings.quietHoursSchedule,
                 currentTime = currentTime,
+                blockInternationalCalls = settings.blockInternationalCalls,
+                homeCountryCode = settings.homeCountryCode,
+                letRepeatCallersThrough = settings.letRepeatCallersThrough,
+                isRepeatCall = isRepeatCall,
             )
 
         fun flagsForScreenedNumber(

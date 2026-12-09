@@ -10,8 +10,10 @@ object SpamProtectionSummaryPolicy {
         quietHoursSchedule: QuietHoursSchedule,
         blockedPrefixCount: Int,
         allowedPrefixCount: Int,
+        blockInternationalCalls: Boolean = false,
     ): Int {
         var count = 0
+        if (blockInternationalCalls) count++
         if (autoBlockFailedVerification) count++
         if (blockWithheldNumbers) count++
         if (blockNeighborSpoofNumbers) count++

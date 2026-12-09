@@ -30,8 +30,10 @@ object ScreenedCallLogPolicy {
             flags.silenceCall -> DECISION_SILENCED
             else -> DECISION_ALLOWED
         }
-        val logRule = when (decision) {
-            DECISION_REJECTED, DECISION_SILENCED -> rule.logKey
+        val logRule = when {
+            decision == DECISION_REJECTED || decision == DECISION_SILENCED -> rule.logKey
+            // Keep the reason a would-be-blocked repeat caller was let through.
+            rule == BlockRule.REPEAT_CALLER -> rule.logKey
             else -> RULE_NONE
         }
 

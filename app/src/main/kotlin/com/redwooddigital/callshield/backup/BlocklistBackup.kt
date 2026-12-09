@@ -23,6 +23,10 @@ data class BackupSettings(
     val ownNumber: String,
     val blockedCallAlertsEnabled: Boolean,
     val contactsOnlyMode: Boolean,
+    // Added in 0.1.1. Null = not in this backup (older file): leave the current value alone.
+    val letRepeatCallersThrough: Boolean? = null,
+    val blockInternationalCalls: Boolean? = null,
+    val homeCountryCode: String? = null,
 )
 
 /** The whole exportable picture: a version, every rule, and (optionally) settings. */
@@ -67,6 +71,9 @@ object BlocklistBackupSerializer {
                 "ownNumber" to s.ownNumber,
                 "blockedCallAlertsEnabled" to s.blockedCallAlertsEnabled,
                 "contactsOnlyMode" to s.contactsOnlyMode,
+                "letRepeatCallersThrough" to s.letRepeatCallersThrough,
+                "blockInternationalCalls" to s.blockInternationalCalls,
+                "homeCountryCode" to s.homeCountryCode,
             )
         }
         return MiniJson.encode(root)
@@ -114,6 +121,9 @@ object BlocklistBackupSerializer {
                 ownNumber = s["ownNumber"] as? String ?: "",
                 blockedCallAlertsEnabled = s["blockedCallAlertsEnabled"] as? Boolean ?: true,
                 contactsOnlyMode = s["contactsOnlyMode"] as? Boolean ?: false,
+                letRepeatCallersThrough = s["letRepeatCallersThrough"] as? Boolean,
+                blockInternationalCalls = s["blockInternationalCalls"] as? Boolean,
+                homeCountryCode = s["homeCountryCode"] as? String,
             )
         }
 

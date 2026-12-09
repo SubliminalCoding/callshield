@@ -34,6 +34,8 @@ object DiagnosticNumberTester {
             ownNumber = settings.ownNumber,
             quietHoursSchedule = settings.quietHoursSchedule,
             currentTime = currentTime,
+            blockInternationalCalls = settings.blockInternationalCalls,
+            homeCountryCode = settings.homeCountryCode,
         )
         return DiagnosticNumberOutcome(
             normalizedNumber = normalized,
@@ -54,5 +56,7 @@ object DiagnosticNumberTester {
             BlockRule.FAILED_VERIFICATION -> "failed caller-ID check"
             BlockRule.QUIET_HOURS -> "matches quiet-hours schedule"
             BlockRule.CONTACTS_ONLY -> "not in contacts"
+            BlockRule.INTERNATIONAL -> "calling from outside your country"
+            BlockRule.REPEAT_CALLER -> "repeat call let through"
         }
 }

@@ -38,6 +38,9 @@ import com.redwooddigital.callshield.role.ScreeningRoleState
 import com.redwooddigital.callshield.role.ScreeningRoleUi
 import com.redwooddigital.callshield.screening.BlockDecider
 import com.redwooddigital.callshield.screening.BlockedCallAction
+import com.redwooddigital.callshield.screening.ContactRulePolicy
+import com.redwooddigital.callshield.screening.ContactsOnlyTileService
+import com.redwooddigital.callshield.screening.CountryCallingCodes
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.ScreenedCallLogPolicy
 import com.redwooddigital.callshield.screening.ScreeningRulesRefresher
@@ -199,6 +202,41 @@ class MainActivity : ComponentActivity() {
             callHandlingSettingsRepository.setBlockNeighborSpoofNumbers(checked)
             refresh()
         },
+        onToggleContactsOnly = { checked ->
+            ScreeningModeSettings(applicationContext).setContactsOnlyMode(checked)
+            ContactsOnlyTileService.requestRefresh(applicationContext)
+            if (checked) maybeRequestContactsForScreening()
+            ScreeningRulesRefresher.refreshAsync(this)
+            showMessage(
+                if (checked) {
+                    "Only your contacts and allow list will ring."
+                } else {
+                    "Callers outside your contacts can ring again."
+                }
+            )
+            refresh()
+        },
+        onToggleRepeatCallers = { checked ->
+            callHandlingSettingsRepository.setLetRepeatCallersThrough(checked)
+            refresh()
+        },
+        onToggleInternational = { checked ->
+            if (checked && callHandlingSettingsRepository.currentSettings().homeCountryCode.isBlank()) {
+                detectedCountryCode()?.let(callHandlingSettingsRepository::setHomeCountryCode)
+            }
+            callHandlingSettingsRepository.setBlockInternationalCalls(checked)
+            if (checked) maybeRequestContactsForScreening()
+            ScreeningRulesRefresher.refreshAsync(this)
+            if (checked && callHandlingSettingsRepository.currentSettings().homeCountryCode.isBlank()) {
+                showMessage("Enter your country code so CallShield knows which calls are from home.")
+            }
+            refresh()
+        },
+        onSaveHomeCountryCode = { raw ->
+            callHandlingSettingsRepository.setHomeCountryCode(raw)
+            showMessage(if (raw.isBlank()) "Country code cleared." else "Country code saved.")
+            refresh()
+        },
         onSaveOwnNumber = { raw ->
             callHandlingSettingsRepository.setOwnNumber(raw)
             showMessage(if (raw.isBlank()) "Your number was cleared." else "Your number was saved.")
@@ -298,6 +336,14 @@ class MainActivity : ComponentActivity() {
      * multi-profile guidance stays hidden. Standard Android API — no platform
      * assumptions.
      */
+    /** Calling code for the SIM's (or else the network's) country, if we know it. */
+    private fun detectedCountryCode(): String? =
+        runCatching {
+            val telephony = getSystemService(android.telephony.TelephonyManager::class.java)
+            CountryCallingCodes.forIso(telephony?.simCountryIso?.ifBlank { null })
+                ?: CountryCallingCodes.forIso(telephony?.networkCountryIso)
+        }.getOrNull()
+
     private fun hasMultipleProfiles(): Boolean =
         runCatching {
             getSystemService(android.os.UserManager::class.java)
@@ -318,6 +364,7 @@ class MainActivity : ComponentActivity() {
         val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
         val batteryOptimizationExempt = isIgnoringBatteryOptimizations()
+        val detectedCountry = detectedCountryCode().orEmpty()
         val appContext = applicationContext
         executeDatabaseTask {
             val blocked = storedNumberRepository.blockedEntries()
@@ -329,7 +376,7 @@ class MainActivity : ComponentActivity() {
             val baseRuleSets = storedNumberRepository.currentRuleSets()
             val contactsOnly = ScreeningModeSettings(appContext).isContactsOnlyMode()
             val contacts =
-                if ((contactsOnly || settings.quietHoursSchedule.blocksNonContacts) && contactsGranted) {
+                if (ContactRulePolicy.needsContacts(contactsOnly, settings) && contactsGranted) {
                     ContactNumberSource(appContext).normalizedContactNumbers()
                 } else {
                     emptySet()
@@ -337,11 +384,12 @@ class MainActivity : ComponentActivity() {
             val community = CommunityBlocklistStore(appContext).currentNumbers()
             val communitySourceUrl = CommunitySourceSettings(appContext).sourceUrl().orEmpty()
             val diagnosticRuleSets = baseRuleSets.copy(
-                blockedNumbers = baseRuleSets.blockedNumbers + community,
+                communityBlockedNumbers = community,
                 contactsOnlyMode = contactsOnly,
                 contactNumbers = contacts,
             ).normalized()
             val totalStoredRuleCount = diagnosticRuleSets.blockedNumbers.size +
+                diagnosticRuleSets.communityBlockedNumbers.size +
                 diagnosticRuleSets.allowedNumbers.size +
                 diagnosticRuleSets.blockedPrefixes.size +
                 diagnosticRuleSets.allowedPrefixes.size
@@ -365,6 +413,8 @@ class MainActivity : ComponentActivity() {
                     showOnboarding = shouldShowOnboarding(),
                     communityBlocklistCount = community.size,
                     communitySourceUrl = communitySourceUrl,
+                    contactsOnlyMode = contactsOnly,
+                    detectedCountryCode = detectedCountry,
                     diagnostics = DiagnosticsUiState(
                         readContactsGranted = contactsGranted,
                         postNotificationsGranted = notificationsGranted,

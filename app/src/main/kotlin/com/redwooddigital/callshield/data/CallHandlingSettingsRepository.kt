@@ -22,7 +22,22 @@ class CallHandlingSettingsRepository(context: Context) {
             ownNumber = prefs.getString(KEY_OWN_NUMBER, "") ?: "",
             blockedCallAlertsEnabled = prefs.getBoolean(KEY_BLOCKED_CALL_ALERTS, true),
             quietHoursSchedule = quietHoursSchedule(),
+            letRepeatCallersThrough = prefs.getBoolean(KEY_LET_REPEAT_CALLERS_THROUGH, true),
+            blockInternationalCalls = prefs.getBoolean(KEY_BLOCK_INTERNATIONAL_CALLS, false),
+            homeCountryCode = prefs.getString(KEY_HOME_COUNTRY_CODE, "") ?: "",
         )
+
+    fun setLetRepeatCallersThrough(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LET_REPEAT_CALLERS_THROUGH, enabled).apply()
+    }
+
+    fun setBlockInternationalCalls(block: Boolean) {
+        prefs.edit().putBoolean(KEY_BLOCK_INTERNATIONAL_CALLS, block).apply()
+    }
+
+    fun setHomeCountryCode(code: String) {
+        prefs.edit().putString(KEY_HOME_COUNTRY_CODE, code.filter { it.isDigit() }).apply()
+    }
 
     fun setBlockedCallAction(action: BlockedCallAction) {
         prefs.edit().putString(KEY_BLOCKED_CALL_ACTION, action.name).apply()
@@ -148,5 +163,8 @@ class CallHandlingSettingsRepository(context: Context) {
         private const val KEY_QUIET_HOURS_DAYS = "quiet_hours_days"
         private const val KEY_QUIET_HOURS_POLICY = "quiet_hours_policy"
         private const val KEY_QUIET_HOURS_WINDOWS = "quiet_hours_windows"
+        private const val KEY_LET_REPEAT_CALLERS_THROUGH = "let_repeat_callers_through"
+        private const val KEY_BLOCK_INTERNATIONAL_CALLS = "block_international_calls"
+        private const val KEY_HOME_COUNTRY_CODE = "home_country_code"
     }
 }

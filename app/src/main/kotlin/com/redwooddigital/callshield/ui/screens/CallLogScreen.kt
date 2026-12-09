@@ -296,5 +296,8 @@ private fun ruleLabel(rule: String): String =
         "neighbor_spoof" -> "lookalike local number"
         "failed_verification" -> "failed caller check"
         "contacts_only" -> "not in contacts"
+        "international" -> "outside your country"
+        "quiet_hours" -> "quiet hours"
+        "repeat_caller" -> "called again within ${com.redwooddigital.callshield.screening.RepeatCallerPolicy.WINDOW_MINUTES} minutes"
         else -> rule.replace('_', ' ')
     }

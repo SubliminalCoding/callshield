@@ -62,16 +62,16 @@ object ScreeningRulesRefresher {
             // Only read contacts for rules that need contact membership, so we
             // avoid the contacts provider unless the user opted into such a rule.
             val contacts =
-                if (contactsOnly || settings.quietHoursSchedule.blocksNonContacts) {
+                if (ContactRulePolicy.needsContacts(contactsOnly, settings)) {
                     ContactNumberSource(context).normalizedContactNumbers()
                 } else {
                     emptySet()
                 }
-            // Fold any opt-in, user-imported community blocklist into the block
-            // set; matching stays entirely local.
+            // Any opt-in, user-imported community blocklist; matching stays
+            // entirely local and ranks below the user's own allowlist.
             val community = CommunityBlocklistStore(context).currentNumbers()
             val ruleSets = base.copy(
-                blockedNumbers = base.blockedNumbers + community,
+                communityBlockedNumbers = community,
                 contactsOnlyMode = contactsOnly,
                 contactNumbers = contacts,
             )

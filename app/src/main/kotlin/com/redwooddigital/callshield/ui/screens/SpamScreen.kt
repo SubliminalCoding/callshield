@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
@@ -35,6 +39,8 @@ import com.redwooddigital.callshield.data.StoredNumberInput
 import com.redwooddigital.callshield.data.StoredNumberEntry
 import com.redwooddigital.callshield.data.StoredNumberListType
 import com.redwooddigital.callshield.screening.BlockedCallAction
+import com.redwooddigital.callshield.screening.CountryCallingCodes
+import com.redwooddigital.callshield.screening.RepeatCallerPolicy
 import com.redwooddigital.callshield.screening.QuietHoursPolicy
 import com.redwooddigital.callshield.screening.QuietHoursSchedule
 import com.redwooddigital.callshield.screening.QuietHoursWindow
@@ -93,8 +99,19 @@ fun SpamScreen(
                     onCheckedChange = actions.onToggleNeighborSpoof,
                     icon = Icons.Filled.Person,
                 )
+                ToggleCard(
+                    title = "Let repeat callers through",
+                    description = "If a caller your rules blocked tries again within " +
+                        "${RepeatCallerPolicy.WINDOW_MINUTES} minutes, let the second call ring. " +
+                        "Numbers on your blocklist stay blocked.",
+                    checked = state.settings.letRepeatCallersThrough,
+                    onCheckedChange = actions.onToggleRepeatCallers,
+                    icon = Icons.Filled.Refresh,
+                )
             }
         }
+
+        WhoCanRingCard(state, actions)
 
         BlockedCallHandlingCard(state, actions)
 
@@ -645,6 +662,88 @@ private fun OwnNumberCard(state: CallShieldUiState, actions: CallShieldActions) 
 }
 
 @Composable
+private fun WhoCanRingCard(
+    state: CallShieldUiState,
+    actions: CallShieldActions,
+) {
+    SectionCard(
+        title = "Who can ring",
+        subtitle = "Narrow down who gets through. Your allow list always rings.",
+        icon = Icons.Filled.Home,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ToggleCard(
+                title = "Only ring for my contacts",
+                description = "Block everyone who isn't in your contacts or allow list. " +
+                    "You can also switch this from Quick Settings with the \"Contacts only\" tile.",
+                checked = state.contactsOnlyMode,
+                onCheckedChange = actions.onToggleContactsOnly,
+                icon = Icons.Filled.AccountCircle,
+            )
+            ToggleCard(
+                title = "Only ring calls from my country",
+                description = "Block callers dialing from another country. Saved contacts still ring.",
+                checked = state.settings.blockInternationalCalls,
+                onCheckedChange = actions.onToggleInternational,
+                icon = Icons.Filled.Place,
+            )
+            if (state.settings.blockInternationalCalls) {
+                HomeCountryCodeField(state, actions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCountryCodeField(
+    state: CallShieldUiState,
+    actions: CallShieldActions,
+) {
+    val saved = state.settings.homeCountryCode
+    var text by remember(saved) { mutableStateOf(saved) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val missing = saved.isBlank()
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = {
+                text = it.filter(Char::isDigit).take(3)
+                error = null
+            },
+            label = { Text("Your country code") },
+            prefix = { Text("+") },
+            placeholder = { Text(state.detectedCountryCode.ifBlank { "1" }) },
+            singleLine = true,
+            isError = error != null || missing,
+            supportingText = {
+                Text(
+                    error ?: if (missing) {
+                        "Needed: without it, no calls are treated as foreign."
+                    } else {
+                        "Calls from +$saved count as home. Others are blocked."
+                    }
+                )
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SecondaryButton(
+            text = "Save country code",
+            onClick = {
+                if (!CountryCallingCodes.isValidCode(text)) {
+                    error = "Enter 1 to 3 digits, like 1 for the US or 44 for the UK."
+                    return@SecondaryButton
+                }
+                actions.onSaveHomeCountryCode(text)
+            },
+            enabled = text != saved,
+        )
+    }
+}
+
+@Composable
 private fun ActiveRulesPill(activeCount: Int) {
     val label = when (activeCount) {
         0 -> "All off"
@@ -681,6 +780,7 @@ private fun activeSpamRuleCount(state: CallShieldUiState): Int {
         quietHoursSchedule = state.settings.quietHoursSchedule,
         blockedPrefixCount = state.blockedPrefixEntries.size,
         allowedPrefixCount = state.allowedPrefixEntries.size,
+        blockInternationalCalls = state.settings.blockInternationalCalls,
     )
 }
 

@@ -1,9 +1,13 @@
 package com.redwooddigital.callshield.screening
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import com.redwooddigital.callshield.MainActivity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -24,25 +28,31 @@ object BlockedCallNotifier {
         "Tells you when CallShield blocks a call so you can ignore any voicemail."
     private const val TAG = "BlockedCallNotifier"
 
+    // POST_NOTIFICATIONS is checked by hasPostPermission() before notify(); lint
+    // can't see through the helper. notify() is also wrapped in runCatching.
+    @SuppressLint("MissingPermission")
     fun notifyBlocked(
         context: Context,
         rawNumber: String?,
         flags: ScreeningResponseFlags,
         rule: BlockRule,
         alertsEnabled: Boolean,
+        repeatCallersCanRetry: Boolean = false,
     ) {
         val alert = BlockedCallAlertPolicy.alertFor(
             rawNumber = rawNumber,
             flags = flags,
             rule = rule,
             alertsEnabled = alertsEnabled,
+            repeatCallersCanRetry = repeatCallersCanRetry,
         ) ?: return
 
         val appContext = context.applicationContext
         if (!hasPostPermission(appContext)) return
         ensureChannel(appContext)
 
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+        val id = notificationId(rawNumber)
+        val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_shield)
             .setContentTitle(alert.title)
             .setContentText(alert.body)
@@ -50,14 +60,34 @@ object BlockedCallNotifier {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
-            .build()
+            .setContentIntent(openAppIntent(appContext))
+
+        val number = rawNumber?.trim().orEmpty()
+        BlockedCallActionPolicy.actionsFor(number, rule).forEach { action ->
+            val pendingIntent = PendingIntent.getBroadcast(
+                appContext,
+                id xor action.ordinal,
+                BlockedCallActionReceiver.intentFor(appContext, action, number, id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(0, action.label, pendingIntent)
+        }
 
         runCatching {
-            NotificationManagerCompat.from(appContext).notify(notificationId(rawNumber), notification)
+            NotificationManagerCompat.from(appContext).notify(id, builder.build())
         }.onFailure { error ->
             Log.w(TAG, "Unable to post blocked-call alert", error)
         }
     }
+
+    private fun openAppIntent(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

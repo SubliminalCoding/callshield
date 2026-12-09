@@ -247,6 +247,9 @@ private fun buildBackup(
         ownNumber = s.ownNumber,
         blockedCallAlertsEnabled = s.blockedCallAlertsEnabled,
         contactsOnlyMode = modeSettings.isContactsOnlyMode(),
+        letRepeatCallersThrough = s.letRepeatCallersThrough,
+        blockInternationalCalls = s.blockInternationalCalls,
+        homeCountryCode = s.homeCountryCode,
     )
     return BlocklistBackup(entries = entries, settings = settings)
 }
@@ -330,6 +333,9 @@ private fun applySettings(
     settingsRepo.setBlockNeighborSpoofNumbers(s.blockNeighborSpoofNumbers)
     settingsRepo.setOwnNumber(s.ownNumber)
     settingsRepo.setBlockedCallAlertsEnabled(s.blockedCallAlertsEnabled)
+    s.letRepeatCallersThrough?.let(settingsRepo::setLetRepeatCallersThrough)
+    s.blockInternationalCalls?.let(settingsRepo::setBlockInternationalCalls)
+    s.homeCountryCode?.let(settingsRepo::setHomeCountryCode)
     modeSettings.setContactsOnlyMode(s.contactsOnlyMode)
 }
 
@@ -367,6 +373,9 @@ private fun restoreSettings(
     settingsRepo.setOwnNumber(s.ownNumber)
     settingsRepo.setBlockedCallAlertsEnabled(s.blockedCallAlertsEnabled)
     settingsRepo.setQuietHoursSchedule(s.quietHoursSchedule)
+    settingsRepo.setLetRepeatCallersThrough(s.letRepeatCallersThrough)
+    settingsRepo.setBlockInternationalCalls(s.blockInternationalCalls)
+    settingsRepo.setHomeCountryCode(s.homeCountryCode)
     modeSettings.setContactsOnlyMode(contactsOnlyMode)
 }
 

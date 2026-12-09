@@ -26,7 +26,7 @@ android {
         targetSdk = 36
         // Literal values: F-Droid's update checker reads these straight from this file.
         versionCode = 2
-        versionName = "0.1.1"
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

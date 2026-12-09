@@ -13,6 +13,12 @@ data class CallHandlingSettings(
     val ownNumber: String = "",
     val blockedCallAlertsEnabled: Boolean = true,
     val quietHoursSchedule: QuietHoursSchedule = QuietHoursSchedule(),
+    /** A rule-blocked number that calls again within 3 minutes gets through. On by default. */
+    val letRepeatCallersThrough: Boolean = true,
+    /** Block callers dialing from outside [homeCountryCode] (contacts still ring). */
+    val blockInternationalCalls: Boolean = false,
+    /** Calling code of the user's country, digits only ("1", "44"). Blank = unknown. */
+    val homeCountryCode: String = "",
 )
 
 enum class BlockedCallAction {

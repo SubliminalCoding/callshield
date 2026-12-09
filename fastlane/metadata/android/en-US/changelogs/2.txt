@@ -1,0 +1,5 @@
+- Repeat callers get through: if your rules block someone and they call again within 3 minutes, the second call rings. Your own blocklist still wins.
+- Only ring calls from your country (saved contacts still ring).
+- "Allow" and "Always block" buttons right on the blocked-call notification.
+- "Contacts only" Quick Settings tile, plus a matching switch in the app.
+- Allowing a number now overrides the community blocklist.

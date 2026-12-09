@@ -425,5 +425,6 @@ private fun activeSpamRuleCount(state: CallShieldUiState): Int {
         quietHoursSchedule = state.settings.quietHoursSchedule,
         blockedPrefixCount = state.blockedPrefixEntries.size,
         allowedPrefixCount = state.allowedPrefixEntries.size,
+        blockInternationalCalls = state.settings.blockInternationalCalls,
     )
 }

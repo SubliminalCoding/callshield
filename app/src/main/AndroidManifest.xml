@@ -70,5 +70,25 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+
+        <!-- "Allow" / "Always block" buttons on blocked-call notifications. Internal only. -->
+        <receiver
+            android:name=".screening.BlockedCallActionReceiver"
+            android:exported="false" />
+
+        <!-- Quick Settings tile: toggle "only ring for my contacts". -->
+        <service
+            android:name=".screening.ContactsOnlyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification_shield"
+            android:label="Contacts only"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
     </application>
 </manifest>

@@ -31,6 +31,7 @@ object BlockedCallAlertPolicy {
         flags: ScreeningResponseFlags,
         rule: BlockRule,
         alertsEnabled: Boolean,
+        repeatCallersCanRetry: Boolean = false,
     ): BlockedCallAlert? {
         if (!alertsEnabled) return null
 
@@ -41,14 +42,21 @@ object BlockedCallAlertPolicy {
         if (flags.skipNotification) return null
 
         val who = rawNumber?.trim()?.takeIf { it.isNotEmpty() } ?: "This caller"
-        val reason = if (rule == BlockRule.NUMBER_LIST) {
-            "$who is on your blocklist."
+        val reason = when (rule) {
+            BlockRule.NUMBER_LIST -> "$who is on your blocklist."
+            BlockRule.INTERNATIONAL -> "$who is calling from outside your country."
+            BlockRule.CONTACTS_ONLY -> "$who isn't in your contacts."
+            BlockRule.QUIET_HOURS -> "$who called during your quiet hours."
+            else -> "$who was blocked by your spam rules."
+        }
+        val retryHint = if (repeatCallersCanRetry && !rule.isExplicitList && rawNumber?.isNotBlank() == true) {
+            " If they call again within ${RepeatCallerPolicy.WINDOW_MINUTES} minutes, it will ring."
         } else {
-            "$who was blocked by your spam rules."
+            ""
         }
         return BlockedCallAlert(
             title = TITLE,
-            body = "$reason Ignore any voicemail from them.",
+            body = "$reason Ignore any voicemail from them.$retryHint",
         )
     }
 }

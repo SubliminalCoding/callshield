@@ -53,6 +53,10 @@ object BlockDecider {
         ownNumber: String = "",
         quietHoursSchedule: QuietHoursSchedule = QuietHoursSchedule(),
         currentTime: LocalDateTime? = null,
+        blockInternationalCalls: Boolean = false,
+        homeCountryCode: String = "",
+        letRepeatCallersThrough: Boolean = false,
+        isRepeatCall: Boolean = false,
     ): BlockDecision =
         decide(
             rawNumber = rawNumber,
@@ -64,6 +68,10 @@ object BlockDecider {
             ownNumber = ownNumber,
             quietHoursSchedule = quietHoursSchedule,
             currentTime = currentTime,
+            blockInternationalCalls = blockInternationalCalls,
+            homeCountryCode = homeCountryCode,
+            letRepeatCallersThrough = letRepeatCallersThrough,
+            isRepeatCall = isRepeatCall,
         )
 
     fun decide(
@@ -76,6 +84,10 @@ object BlockDecider {
         ownNumber: String = "",
         quietHoursSchedule: QuietHoursSchedule = QuietHoursSchedule(),
         currentTime: LocalDateTime? = null,
+        blockInternationalCalls: Boolean = false,
+        homeCountryCode: String = "",
+        letRepeatCallersThrough: Boolean = false,
+        isRepeatCall: Boolean = false,
     ): BlockDecision {
         val currentRules = ruleSets.normalized()
         val normalized = normalize(rawNumber)
@@ -85,13 +97,18 @@ object BlockDecider {
         //      adding a number to the blocklist is a deliberate "stop this caller"
         //      and must win, even over an existing allowlist entry (decided 2026-06-20).
         //   2. allowlist (specific number) -> always allow
-        //   3. allow prefix -> allow (carve a trusted sub-range out of a blocked range)
-        //   4. block prefix -> block
+        //   3. community blocklist -> block. Below the allowlist so "Allow" on a
+        //      community-listed number actually lets it ring.
+        //   4. allow prefix -> allow (carve a trusted sub-range out of a blocked range)
+        //   5. block prefix -> block
         if (normalized.isNotEmpty()) {
             if (currentRules.blockedNumbers.any { numbersMatch(it, rawNumber) }) {
                 return BlockDecision.block(BlockRule.NUMBER_LIST, 100)
             }
             if (currentRules.allowedNumbers.any { numbersMatch(it, rawNumber) }) return BlockDecision.ALLOWLIST
+            if (currentRules.communityBlockedNumbers.any { numbersMatch(it, rawNumber) }) {
+                return BlockDecision.block(BlockRule.NUMBER_LIST, 90)
+            }
             val incomingDigits = digitsOnly(rawNumber)
             if (currentRules.allowedPrefixes.any { incomingDigits.startsWith(digitsOnly(it)) }) {
                 return BlockDecision.ALLOWLIST
@@ -101,16 +118,66 @@ object BlockDecider {
             }
         }
 
+        val heuristic = heuristicDecision(
+            rawNumber = rawNumber,
+            normalized = normalized,
+            currentRules = currentRules,
+            callerVerificationStatus = callerVerificationStatus,
+            autoBlockFailedVerification = autoBlockFailedVerification,
+            blockWithheldNumbers = blockWithheldNumbers,
+            blockNeighborSpoofNumbers = blockNeighborSpoofNumbers,
+            ownNumber = ownNumber,
+            quietHoursSchedule = quietHoursSchedule,
+            currentTime = currentTime,
+            blockInternationalCalls = blockInternationalCalls,
+            homeCountryCode = homeCountryCode,
+        )
+
+        // Repeat callers: a second call from the same number shortly after a
+        // rule-based block rings through, so a real person (a doctor, a school,
+        // an emergency) can reach you. Never overrides the explicit lists above,
+        // and a hidden caller has no number to recognize.
+        if (heuristic.shouldBlock && letRepeatCallersThrough && isRepeatCall && normalized.isNotEmpty()) {
+            return BlockDecision.REPEAT_CALLER
+        }
+        return heuristic
+    }
+
+    /**
+     * Rule-based (not list-based) blocking: schedules, spam heuristics and modes.
+     * Only reached when no explicit list entry matched.
+     */
+    private fun heuristicDecision(
+        rawNumber: String,
+        normalized: String,
+        currentRules: ScreeningRuleSets,
+        callerVerificationStatus: CallerVerificationStatus,
+        autoBlockFailedVerification: Boolean,
+        blockWithheldNumbers: Boolean,
+        blockNeighborSpoofNumbers: Boolean,
+        ownNumber: String,
+        quietHoursSchedule: QuietHoursSchedule,
+        currentTime: LocalDateTime?,
+        blockInternationalCalls: Boolean,
+        homeCountryCode: String,
+    ): BlockDecision {
+        val isContact = normalized.isNotEmpty() && currentRules.contactNumbers.any { numbersMatch(it, rawNumber) }
+
         if (currentTime != null && quietHoursSchedule.isActiveAt(currentTime)) {
             when (quietHoursSchedule.policy) {
                 QuietHoursPolicy.BLOCK_UNKNOWN_CALLERS -> {
-                    if (normalized.isEmpty() || currentRules.contactNumbers.none { numbersMatch(it, rawNumber) }) {
+                    if (!isContact) {
                         return BlockDecision.block(BlockRule.QUIET_HOURS, 55)
                     }
                 }
                 QuietHoursPolicy.BLOCK_EVERYONE_EXCEPT_ALLOWLIST ->
                     return BlockDecision.block(BlockRule.QUIET_HOURS, 55)
             }
+        }
+
+        // "Only ring calls from my country": saved contacts abroad still ring.
+        if (blockInternationalCalls && !isContact && isInternational(rawNumber, homeCountryCode)) {
+            return BlockDecision.block(BlockRule.INTERNATIONAL, 65)
         }
 
         if (normalized.isEmpty() && blockWithheldNumbers) {
@@ -135,7 +202,7 @@ object BlockDecider {
         // allowlist, handled above). Unknown/withheld callers — whose number
         // normalizes to empty — are not contacts, so they are blocked.
         if (currentRules.contactsOnlyMode) {
-            return if (normalized.isEmpty() || currentRules.contactNumbers.none { numbersMatch(it, rawNumber) }) {
+            return if (!isContact) {
                 BlockDecision.block(BlockRule.CONTACTS_ONLY, 50)
             } else {
                 BlockDecision.ALLOWED
@@ -144,6 +211,28 @@ object BlockDecider {
 
         // Default mode: block only what is explicitly on the blocklist.
         return BlockDecision.ALLOWED
+    }
+
+    /**
+     * True when the caller is dialing from outside [homeCountryCode] (digits only,
+     * e.g. "1" or "44"). Callers from home usually arrive in national format; a
+     * foreign caller arrives as "+<code>..." or with an exit prefix ("011" in the
+     * NANP, "00" almost everywhere else). Unknown home country -> never international,
+     * so a missing setting can't block everyone.
+     */
+    fun isInternational(rawNumber: String, homeCountryCode: String): Boolean {
+        val home = digitsOnly(homeCountryCode)
+        if (home.isEmpty()) return false
+        val trimmed = rawNumber.trim()
+        val digits = digitsOnly(trimmed)
+        if (digits.isEmpty()) return false
+        val afterExit = when {
+            trimmed.startsWith("+") -> digits
+            home == "1" && digits.startsWith("011") -> digits.removePrefix("011")
+            home != "1" && digits.startsWith("00") -> digits.removePrefix("00")
+            else -> return false
+        }
+        return afterExit.isNotEmpty() && !afterExit.startsWith(home)
     }
 
     fun normalize(number: String): String =
@@ -233,6 +322,7 @@ data class BlockDecision(
     companion object {
         val ALLOWED = BlockDecision(shouldBlock = false, rule = BlockRule.NONE, score = 0)
         val ALLOWLIST = BlockDecision(shouldBlock = false, rule = BlockRule.ALLOWLIST, score = 0)
+        val REPEAT_CALLER = BlockDecision(shouldBlock = false, rule = BlockRule.REPEAT_CALLER, score = 0)
 
         fun block(rule: BlockRule, score: Int): BlockDecision =
             BlockDecision(shouldBlock = true, rule = rule, score = score)
@@ -249,6 +339,13 @@ enum class BlockRule(val logKey: String) {
     FAILED_VERIFICATION("failed_verification"),
     QUIET_HOURS("quiet_hours"),
     CONTACTS_ONLY("contacts_only"),
+    INTERNATIONAL("international"),
+    REPEAT_CALLER("repeat_caller"),
+    ;
+
+    /** List-based rules the user set up deliberately; repeat calls never bypass these. */
+    val isExplicitList: Boolean
+        get() = this == NUMBER_LIST || this == PREFIX
 }
 
 data class ScreeningRuleSets(
@@ -264,6 +361,8 @@ data class ScreeningRuleSets(
     val contactsOnlyMode: Boolean = false,
     /** Normalized numbers known from the user's contacts (Contact Scopes aware). */
     val contactNumbers: Set<String> = emptySet(),
+    /** Opt-in imported community list. Ranks below the user's own allowlist. */
+    val communityBlockedNumbers: Set<String> = emptySet(),
 ) {
     fun normalized(): ScreeningRuleSets =
         ScreeningRuleSets(
@@ -273,6 +372,7 @@ data class ScreeningRuleSets(
             allowedPrefixes = allowedPrefixes.normalizeNumbers(),
             contactsOnlyMode = contactsOnlyMode,
             contactNumbers = contactNumbers.normalizeNumbers(),
+            communityBlockedNumbers = communityBlockedNumbers.normalizeNumbers(),
         )
 
     companion object {

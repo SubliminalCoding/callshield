@@ -32,6 +32,9 @@ data class CallShieldUiState(
     val showOnboarding: Boolean = false,
     val communityBlocklistCount: Int = 0,
     val communitySourceUrl: String = "",
+    val contactsOnlyMode: Boolean = false,
+    /** Calling code guessed from the SIM/network, shown when the user hasn't set one. */
+    val detectedCountryCode: String = "",
     val diagnostics: DiagnosticsUiState = DiagnosticsUiState(),
 )
 
@@ -75,6 +78,10 @@ class CallShieldActions(
     val onToggleFailedVerification: (Boolean) -> Unit,
     val onToggleWithheld: (Boolean) -> Unit,
     val onToggleNeighborSpoof: (Boolean) -> Unit,
+    val onToggleContactsOnly: (Boolean) -> Unit,
+    val onToggleRepeatCallers: (Boolean) -> Unit,
+    val onToggleInternational: (Boolean) -> Unit,
+    val onSaveHomeCountryCode: (String) -> Unit,
     val onSaveOwnNumber: (String) -> Unit,
     val onToggleBlockedCallAlerts: (Boolean) -> Unit,
     val onSetBlockedCallAction: (BlockedCallAction) -> Unit,
