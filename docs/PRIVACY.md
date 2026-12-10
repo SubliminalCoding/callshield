@@ -1,6 +1,6 @@
 # CallShield Privacy Policy
 
-_Last updated: 2026-06-19_
+_Last updated: 2026-12-09_
 
 CallShield is an offline call blocker for Android, built for GrapheneOS and
 designed to run in secondary user profiles. This policy describes exactly what
@@ -34,6 +34,13 @@ request the `READ_CALL_LOG` permission, so it cannot read your call history.
 - **App settings** — your preferences (for example, reject vs. silence).
 - **Optionally, a local block log** — a record of which screened calls were
   blocked, if you enable it. This never leaves your device.
+- **Recent rule-blocked numbers, for 3 minutes** — if "Let repeat callers
+  through" is on, a number blocked by a rule (not by your own lists) is
+  remembered on the device for 3 minutes so a second call can ring. Entries
+  expire automatically.
+- **Your home country calling code** — only if you turn on "Only ring calls
+  from my country". It is read from your SIM/network country or typed by you,
+  and stays on the device.
 
 You can delete any of this from within the app, or by uninstalling it.
 
